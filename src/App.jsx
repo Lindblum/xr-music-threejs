@@ -177,7 +177,7 @@ function useMusicState() {
       },
       toggleMenu: () => setMenuOpen((v) => !v),
       toggleSection: (id) => {
-        setSections((s) => ({ ...s, [id]: !s[id] }));
+        setSections((s) => ({ [id]: !s[id] })); // (one at a time, to save the panel's height: threejs-ui)
         setDropdown(null);
       },
       toggleDropdown: (id) => setDropdown((d) => (d === id ? null : id)),

@@ -34,14 +34,18 @@ import {
   VIBRATION,
   VOLUME,
   XR_RESOLUTION,
+  STEREO_CONVERGENCE,
+  STEREO_DEPTH,
+  STEREO_VIEWS,
   snapToStep,
   viewUnavailable,
 } from './menu.js';
 import { setVibration } from './Touch.jsx';
 import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
 
-// View Mode: Normal and 3D: SBS (half side-by-side, for 3D TVs and projectors)
-// are windowed.
+// View Mode: Normal and 3D: SBS (Half, for 3D TVs and projectors; Full, for
+// phone viewers like Cardboard) are windowed; Display → 3D Depth and 3D
+// Convergence set their eyes.
 // The XR views start a session, only from a tap, as browsers require, as in
 // the 4D viewer:
 //   XR: Headset (headsets) starts an AR session where supported (so every
@@ -117,6 +121,8 @@ function useMusicState() {
   const [vibration, setVibrationAmount] = useState(saved.vibration); // ...the controllers' haptics (see Touch.jsx)
   const [controllerGuide, setControllerGuide] = useState(saved.controllerGuide); // ...XR labels on the controllers' buttons
   const [xrResolution, setXrResolution] = useState(saved.xrResolution); // Display: the headset's framebuffer scale
+  const [stereoDepth, setStereoDepth] = useState(saved.stereoDepth); // ...3D Depth (3D: SBS)
+  const [stereoConvergence, setStereoConvergence] = useState(saved.stereoConvergence); // ...3D Convergence, metres
   const [menuOpen, setMenuOpen] = useState(true); // shared by the windowed and XR panels
   const [sections, setSections] = useState({ music: true }); // the menu's sections open: id -> true (see menu.js)
   const [dropdown, setDropdown] = useState(null); // the dropdown whose list is open
@@ -137,9 +143,9 @@ function useMusicState() {
   // the FilterFrame's sliders, effect id -> 0..1: they move every frame while dragged, so they're no state (see SideFrames.jsx)
   const effectAmounts = useRef(saved.effectAmounts);
   const latest = useRef(null); // the settings as they are now, for saving the sliders with
-  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, playOnSelect, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, xrResolution };
+  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, playOnSelect, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence };
   const save = useCallback(() => saveSettings({ ...latest.current, effectAmounts: effectAmounts.current }), []);
-  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, playOnSelect, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, xrResolution]);
+  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, playOnSelect, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence]);
   // a slider moved: heard at once, and saved once it's been still a moment
   const saveTimer = useRef(null);
   const slideEffect = useCallback(
@@ -174,6 +180,8 @@ function useMusicState() {
         else if (id === 'textSize') setTextSize(snapToStep(value, TEXT_SIZE));
         else if (id === 'vibration') setVibrationAmount(snapToStep(value, VIBRATION));
         else if (id === 'xrResolution') setXrResolution(snapToStep(value, XR_RESOLUTION));
+        else if (id === 'stereoDepth') setStereoDepth(snapToStep(value, STEREO_DEPTH));
+        else if (id === 'stereoConvergence') setStereoConvergence(snapToStep(value, STEREO_CONVERGENCE));
       },
       toggleMenu: () => setMenuOpen((v) => !v),
       toggleSection: (id) => {
@@ -302,6 +310,8 @@ function useMusicState() {
     vibration,
     controllerGuide,
     xrResolution,
+    stereoDepth,
+    stereoConvergence,
   };
   return [state, actions, { effectAmounts, slideEffect }];
 }
@@ -509,7 +519,7 @@ export default function App() {
   const phone = useMemo(isPhone, []);
   const headset = useMemo(isHeadsetBrowser, []);
   const passthroughAvailable = Boolean(support.ar) || phone;
-  const [screenView, setScreenView] = useState('normal'); // outside XR: 'normal' | 'sbs'
+  const [screenView, setScreenView] = useState('normal'); // outside XR: 'normal' | 'sbs' | 'sbsFull'
   const [phoneStereo, setPhoneStereo] = useState(true); // phone XR: two lens-corrected eyes
   const [handheld, setHandheld] = useState(false); // the motion-sensor view is showing (phones without AR)
   const holding = useRef(false); // a finger held on the motion-sensor view's screen
@@ -784,7 +794,7 @@ export default function App() {
       {handheld && <CardboardOverlay split={phoneStereo} onHold={(held) => (holding.current = held)} onExit={exitXR} />}
       {/* the menu on the screen: windowed, or over XR: Phone AR (in the AR session's DOM overlay, or over the motion-sensor view) */}
       {/* (the windowed 3D views draw it in the scene instead, for both eyes: see Scene.jsx) */}
-      {((!inXR && view !== 'sbs') || screenMenu) &&
+      {((!inXR && !STEREO_VIEWS.includes(view)) || screenMenu) &&
         (sessionActive
           ? createPortal(<ScreenMenu menu={menu} notes={notes} pressing={menuPressed} viewToggle={viewToggle} />, store.getState().domOverlayRoot)
           : <ScreenMenu menu={menu} notes={notes} pressing={menuPressed} viewToggle={viewToggle} />)}

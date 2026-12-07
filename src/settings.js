@@ -5,7 +5,7 @@
 
 import { EFFECTS, INSTRUMENTS } from './audio.js';
 import { ALTERATIONS, CHORD_MODIFIERS, CHORD_TYPES, SCALES, TUNINGS } from './music.js';
-import { BACKGROUNDS, BEATS_PER_MEASURE, BPMS, PLAY_ON_SELECT, QUANTIZE, TEXT_SIZE, VIBRATION, VOLUME, XR_RESOLUTION, snapToStep } from './menu.js';
+import { BACKGROUNDS, BEATS_PER_MEASURE, BPMS, PLAY_ON_SELECT, QUANTIZE, STEREO_CONVERGENCE, STEREO_DEPTH, TEXT_SIZE, VIBRATION, VOLUME, XR_RESOLUTION, snapToStep } from './menu.js';
 
 const COOKIE = 'xr-music-settings';
 const MAX_AGE = 60 * 60 * 24 * 365; // a year, renewed on every change
@@ -32,6 +32,8 @@ export const DEFAULT_SETTINGS = {
   vibration: VIBRATION.default, // ...the controllers' haptics, 0 (off) to 2
   controllerGuide: false, // ...XR labels on the controllers' buttons
   xrResolution: XR_RESOLUTION.default, // Display: the headset's framebuffer scale
+  stereoDepth: STEREO_DEPTH.default, // ...3D Depth: the 3D: SBS eyes' separation, a share of 64 mm
+  stereoConvergence: STEREO_CONVERGENCE.default, // ...3D Convergence: the 3D: SBS screen's distance, metres
 };
 
 // the effects in the order their sliders were once saved, as a plain list
@@ -90,6 +92,8 @@ export function loadSettings() {
     vibration: onScale(saved.vibration, VIBRATION) ?? d.vibration,
     controllerGuide: Boolean(saved.controllerGuide),
     xrResolution: onScale(saved.xrResolution, XR_RESOLUTION) ?? d.xrResolution,
+    stereoDepth: onScale(saved.stereoDepth, STEREO_DEPTH) ?? d.stereoDepth,
+    stereoConvergence: onScale(saved.stereoConvergence, STEREO_CONVERGENCE) ?? d.stereoConvergence,
   };
 }
 
@@ -116,6 +120,8 @@ export function saveSettings(s) {
     vibration: s.vibration,
     controllerGuide: s.controllerGuide,
     xrResolution: s.xrResolution,
+    stereoDepth: s.stereoDepth,
+    stereoConvergence: s.stereoConvergence,
   });
   writeCookie(COOKIE, value);
 }

@@ -170,7 +170,7 @@ function useOptionDrag(onRemove) {
  * A slider's track on a panel: pressed or dragged along, it takes the value
  * there (on a step), and `onDone()` when it's let go; drawn as the page's range input is.
  */
-function SliderTrack({ slider, label, onChange, onDone }) {
+function SliderTrack({ slider, label, disabled, onChange, onDone }) {
   const valueAt = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
@@ -186,7 +186,9 @@ function SliderTrack({ slider, label, onChange, onDone }) {
       aria-valuemin={slider.min}
       aria-valuemax={slider.max}
       aria-valuenow={slider.value}
+      aria-disabled={disabled || undefined}
       onPointerDown={(e) => {
+        if (disabled) return;
         dragging.current = true;
         capture(e);
         onChange(valueAt(e));
@@ -243,12 +245,13 @@ function MenuButton({ item, onSelect, onSlide, onName, queue }) {
   // a slider: its name and value, the track on the right
   if (item.slider)
     return (
-      <label className="menu-btn menu-slider" title={item.title}>
+      <label className={`menu-btn menu-slider${item.disabled ? ' disabled' : ''}`} title={item.title}>
         {item.icon && <Icon name={item.icon} />}
         <Label text={item.label} />
         {xr ? (
           <SliderTrack
             slider={item.slider}
+            disabled={item.disabled}
             label={splitLabel(item.label).name}
             onChange={(value) => onSlide?.(item.id, value)}
             onDone={() => onSlide?.(item.id, item.slider.value, true)}
@@ -260,6 +263,7 @@ function MenuButton({ item, onSelect, onSlide, onName, queue }) {
             max={item.slider.max}
             step={item.slider.step}
             value={item.slider.value}
+            disabled={item.disabled}
             aria-label={splitLabel(item.label).name}
             onChange={(e) => onSlide?.(item.id, Number(e.target.value))}
             onPointerUp={(e) => onSlide?.(item.id, Number(e.target.value), true)}

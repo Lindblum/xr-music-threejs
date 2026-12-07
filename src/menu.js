@@ -42,16 +42,17 @@ const backgroundUnavailable = (b, env) =>
   b === 'passthrough' && !env.passthroughAvailable ? 'Passthrough needs an AR-capable headset or a phone camera' : null;
 
 /**
- * View Mode, in list order. Normal and 3D: SBS (half side-by-side, for 3D
- * TVs and projectors) are windowed. The rest are XR: XR: Headset on headsets; on
+ * View Mode, in list order. Normal and 3D: SBS (Half, for 3D TVs and
+ * projectors; Full, for phone viewers like Cardboard) are windowed. The rest are XR: XR: Headset on headsets; on
  * phones, XR: Phone AR (one view) and XR: Phone Viewer (two lens-corrected
  * eyes for a phone viewer), as in the 4D viewer.
  */
-export const VIEWS = ['normal', 'sbs', 'xr', 'phoneAR', 'phoneViewer'];
+export const VIEWS = ['normal', 'sbs', 'sbsFull', 'xr', 'phoneAR', 'phoneViewer'];
 export const XR_VIEWS = ['xr', 'phoneAR', 'phoneViewer'];
 const VIEW_LABELS = {
   normal: 'Normal',
-  sbs: '3D: SBS',
+  sbs: '3D: SBS (Half)',
+  sbsFull: '3D: SBS (Full)',
   xr: 'XR: Headset',
   phoneAR: 'XR: Phone AR',
   phoneViewer: 'XR: Phone Viewer',
@@ -59,12 +60,13 @@ const VIEW_LABELS = {
 const VIEW_ICONS = {
   normal: 'monitor',
   sbs: 'monitorSbs',
- 
+  sbsFull: 'monitorSbsFull',
   xr: 'vr',
   phoneAR: 'phone',
   phoneViewer: 'phoneViewer',
 };
-const STEREO_VIEWS = ['sbs'];
+/** The windowed stereo views (see SideBySide.jsx): 3D Depth and 3D Convergence set their eyes. */
+export const STEREO_VIEWS = ['sbs', 'sbsFull'];
 
 /**
  * Why this device can't show `view`, or null if it can. `env`: { phone,
@@ -158,7 +160,11 @@ export const VIBRATION = Object.freeze({ min: 0, max: 2, step: 0.1, default: 1 }
 /** Display → XR Resolution: the headset's framebuffer scale (1: the browser's own size), 50% to 100%, as in grid-game-threejs; fixed when a session starts. */
 export const XR_RESOLUTION = Object.freeze({ min: 0.5, max: 1, step: 0.05, default: 1 });
 /** The sliders' ids: App sets one with `onSlide(id, value)`, and hears it let go with `onSlide(id, value, true)`. */
-export const SLIDERS = ['volume', 'textSize', 'vibration', 'xrResolution'];
+/** Display → 3D Depth: the eyes' separation, a share of the usual 64 mm, 0 (flat) to 200%. */
+export const STEREO_DEPTH = Object.freeze({ min: 0, max: 2, step: 0.1, default: 1 });
+/** Display → 3D Convergence: how far away, in metres, things sit at the screen's depth; nearer ones come out of it, farther ones go behind. */
+export const STEREO_CONVERGENCE = Object.freeze({ min: 0.5, max: 20, step: 0.5, default: 10 });
+export const SLIDERS = ['stereoDepth', 'stereoConvergence', 'volume', 'textSize', 'vibration', 'xrResolution'];
 /** `v` on slider `range` ({ min, max, step }): within it, on a step (and no float dust: 0.3, not 0.30000000000000004). */
 export const snapToStep = (v, { min, max, step }) => Number((Math.round(Math.min(max, Math.max(min, v)) / step) * step).toFixed(4));
 
@@ -478,6 +484,8 @@ export function rowSpans(row) {
 /** The Display section: every background and view, those this device can't have shown disabled, with why. */
 function displayItems(state, env) {
   const columns = 2;
+  const screenStereo = STEREO_VIEWS.includes(state.view);
+  const inXRView = XR_VIEWS.includes(state.view);
   return [
     {
       id: 'view',
@@ -493,6 +501,24 @@ function displayItems(state, env) {
         undefined,
         VIEWS.map((v) => viewUnavailable(v, env)),
       ),
+    },
+    {
+      id: 'stereoDepth',
+      label: `3D Depth: ${percent(state.stereoDepth)}`,
+      icon: 'stereoDepth',
+      disabled: !screenStereo,
+      title: screenStereo ? 'How far apart the eyes are: more for stronger 3D, 0% for flat' : 'Needs a 3D View Mode',
+      slider: { ...STEREO_DEPTH, value: state.stereoDepth },
+    },
+    {
+      id: 'stereoConvergence',
+      label: `3D Convergence: ${state.stereoConvergence.toFixed(1)} m`,
+      icon: 'stereoConvergence',
+      disabled: !screenStereo,
+      title: screenStereo
+        ? "The distance that sits at the screen's depth: nearer comes out of the screen, farther goes behind it"
+        : 'Needs a 3D View Mode',
+      slider: { ...STEREO_CONVERGENCE, value: state.stereoConvergence },
     },
     {
       id: 'background',
@@ -514,7 +540,10 @@ function displayItems(state, env) {
       // (a session's is fixed when it starts: in one, a new value takes when the slider's let go, restarting it)
       label: `XR Resolution: ${percent(state.xrResolution)}${state.xrResolutionActive != null && state.xrResolution !== state.xrResolutionActive ? ' (on release)' : ''}`,
       icon: 'xrResolution',
-      title: "How sharply the headset draws (lower: smoother on a slow headset); in XR, letting go restarts it at the new size",
+      disabled: !inXRView,
+      title: inXRView
+        ? "How sharply the headset draws (lower: smoother on a slow headset); in XR, letting go restarts it at the new size"
+        : 'Needs an XR View Mode',
       slider: { ...XR_RESOLUTION, value: state.xrResolution },
     },
   ];
@@ -696,6 +725,8 @@ const SAMPLE_STATE = {
   controllerGuide: false,
   xrResolution: XR_RESOLUTION.default,
   xrResolutionActive: null,
+  stereoDepth: STEREO_DEPTH.default,
+  stereoConvergence: STEREO_CONVERGENCE.default,
 };
 export const MENU_ROWS = menuItems({ ...SAMPLE_STATE, sections: ALL_OPEN }, {}).length;
 
@@ -732,6 +763,8 @@ export function possibleLabels(env) {
     { vibration: VIBRATION.min },
     { vibration: VIBRATION.max },
     { xrResolution: XR_RESOLUTION.min, xrResolutionActive: XR_RESOLUTION.max },
+    { stereoDepth: STEREO_DEPTH.max },
+    { stereoConvergence: STEREO_CONVERGENCE.max },
     ...BPMS.map((bpm) => ({ bpm })),
     ...BEATS_PER_MEASURE.map((beatsPerMeasure) => ({ beatsPerMeasure })),
     // every chord Add Chord can show, and every Alteration

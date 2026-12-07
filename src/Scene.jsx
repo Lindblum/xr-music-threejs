@@ -15,7 +15,7 @@ import { EYE_SEPARATION, SideBySide } from './SideBySide.jsx';
 import { CameraBackground, CardboardRig } from './Cardboard.jsx';
 import { GazeReticle } from './Gaze.jsx';
 import { PhoneStereoCameraFeed, PhoneStereoXR } from './PhoneStereo.jsx';
-import { SOLID_BACKGROUND } from './menu.js';
+import { SOLID_BACKGROUND, STEREO_VIEWS } from './menu.js';
 import { xrTexts } from './controls.js';
 import { allNotesOff, noteOff, noteOn, setBend } from './audio.js';
 
@@ -58,14 +58,18 @@ const PICK_ROTATION = [0, -0.3, 0.25];
 // The windowed 3D view (SBS) draws the panel in the scene, as XR
 // does, so each eye sees it: held before the camera at its top left, where
 // the page's panel sits, this far away, a little nearer than the board, and
-// as big on the screen as the page's panel (before SBS squeezes each eye to
-// half width, as it does the whole scene, for the display to stretch back).
+// as big on the screen as the page's panel (before Half SBS squeezes each eye
+// to half width, as it does the whole scene, for the display to stretch back;
+// in Full each eye's view is half as wide, so the panel's kept within that).
 const STEREO_MENU_DISTANCE = 1.5; // metres
 const STEREO_MENU_MARGIN = 12; // CSS px clear of the view's edges, as the page's panel
 const _menuCorner = new THREE.Vector3();
 
-/** The panel before the camera in a windowed 3D view, picked and scrolled by the mouse. */
-function StereoMenu({ menu }) {
+/**
+ * The panel before the camera in a windowed 3D view, picked and scrolled by the mouse.
+ * `full`, `depth`, `convergence`: as SideBySide's.
+ */
+function StereoMenu({ menu, full, depth, convergence }) {
   const group = useRef(null);
   const controls = useThree((s) => s.controls);
   // the orbit controls leave the mouse to the panel while it's over it (a drag, the wheel)
@@ -78,7 +82,7 @@ function StereoMenu({ menu }) {
     if (!bounds) return;
     camera.updateMatrixWorld();
     const halfH = STEREO_MENU_DISTANCE * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const halfW = halfH * camera.aspect;
+    const halfW = halfH * camera.aspect * (full ? 0.5 : 1); // (an eye's view)
     const metresPerCssPx = (2 * halfH) / size.height; // at the panel's distance
     const margin = STEREO_MENU_MARGIN * metresPerCssPx;
     // shrunk to fit a small or narrow window: at most the view's height, or half its width
@@ -89,7 +93,7 @@ function StereoMenu({ menu }) {
     );
     g.scale.setScalar(scale);
     // each eye sees it this far to one side of where it is (nearer than the stereo cameras' focus): kept on the screen in both
-    const parallax = (EYE_SEPARATION / 2) * Math.max(0, 1 - STEREO_MENU_DISTANCE / camera.focus);
+    const parallax = ((EYE_SEPARATION * depth) / 2) * Math.max(0, 1 - STEREO_MENU_DISTANCE / convergence);
     g.position.copy(_menuCorner.set(-halfW + margin + parallax - bounds.left * scale, halfH - margin - bounds.top * scale, -STEREO_MENU_DISTANCE)).applyMatrix4(camera.matrixWorld);
     g.quaternion.copy(camera.quaternion);
   });
@@ -522,8 +526,12 @@ export default function Scene({
       ) : (
         <Backdrop background={state.background} />
       )}
-      {state.view === 'sbs' && !immersive && <SideBySide />}
-      {state.view === 'sbs' && !immersive && <StereoMenu menu={menu} />}
+      {STEREO_VIEWS.includes(state.view) && !immersive && (
+        <>
+          <SideBySide full={state.view === 'sbsFull'} depth={state.stereoDepth} convergence={state.stereoConvergence} />
+          <StereoMenu menu={menu} full={state.view === 'sbsFull'} depth={state.stereoDepth} convergence={state.stereoConvergence} />
+        </>
+      )}
       {phoneStereo && <PhoneStereoXR />}
       {phoneStereo && state.passthrough && (
         <PhoneStereoCameraFeed

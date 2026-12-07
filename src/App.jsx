@@ -118,6 +118,27 @@ function useMusicState() {
   const [background, setBackground] = useState(saved.background); // 'solid' | 'skybox' | 'passthrough'
   const [volume, setVolumeLevel] = useState(saved.volume); // Accessibility: the interface's sounds (the menu tick)
   const [textSize, setTextSize] = useState(saved.textSize); // ...the panels' text and icons, a multiplier
+  // ...being dragged: only its label shows the new size, until it's let go (the panels growing under
+  // the pointer as it moved would move the slider under it too), as in physics-sandbox-threejs
+  const [textSizeDragged, setTextSizeDragged] = useState(null);
+  const textSizeDrag = useRef(null);
+  const commitTextSize = useCallback(() => {
+    const v = textSizeDrag.current;
+    if (v == null) return;
+    textSizeDrag.current = null;
+    setTextSizeDragged(null);
+    setTextSize(v);
+  }, []);
+  useEffect(() => {
+    if (textSizeDragged == null) return;
+    // (let go anywhere: the slider may not hear it)
+    window.addEventListener('pointerup', commitTextSize);
+    window.addEventListener('pointercancel', commitTextSize);
+    return () => {
+      window.removeEventListener('pointerup', commitTextSize);
+      window.removeEventListener('pointercancel', commitTextSize);
+    };
+  }, [textSizeDragged != null, commitTextSize]); // eslint-disable-line react-hooks/exhaustive-deps
   const [vibration, setVibrationAmount] = useState(saved.vibration); // ...the controllers' haptics (see Touch.jsx)
   const [controllerGuide, setControllerGuide] = useState(saved.controllerGuide); // ...XR labels on the controllers' buttons
   const [xrResolution, setXrResolution] = useState(saved.xrResolution); // Display: the headset's framebuffer scale
@@ -175,9 +196,10 @@ function useMusicState() {
       toggleVelocity: () => setVelocity((v) => !v),
       toggleControllerGuide: () => setControllerGuide((v) => !v),
       /** Accessibility's sliders: Volume, Text Size and Vibration (see menu.js), each kept on its steps. */
+      commitTextSize,
       slide: (id, value) => {
         if (id === 'volume') setVolumeLevel(snapToStep(value, VOLUME));
-        else if (id === 'textSize') setTextSize(snapToStep(value, TEXT_SIZE));
+        else if (id === 'textSize') setTextSizeDragged((textSizeDrag.current = snapToStep(value, TEXT_SIZE))); // (taken on release: commitTextSize)
         else if (id === 'vibration') setVibrationAmount(snapToStep(value, VIBRATION));
         else if (id === 'xrResolution') setXrResolution(snapToStep(value, XR_RESOLUTION));
         else if (id === 'stereoDepth') setStereoDepth(snapToStep(value, STEREO_DEPTH));
@@ -307,6 +329,7 @@ function useMusicState() {
     saveError,
     volume,
     textSize,
+    textSizeDragged,
     vibration,
     controllerGuide,
     xrResolution,
@@ -742,10 +765,14 @@ export default function App() {
     labels,
     status,
     open: state.menuOpen,
-    items: menuItems({ ...state, view, player, analysis, xrResolutionActive }, env),
+    items: menuItems({ ...state, ...(state.textSizeDragged != null && { textSize: state.textSizeDragged }), view, player, analysis, xrResolutionActive }, env),
     onSelect,
     // a slider let go: XR Resolution, changed in a session, restarts it at the new size
-    onSlide: (id, value, done) => (done ? id === 'xrResolution' && restartXR() : actions.slide(id, value)),
+    onSlide: (id, value, done) => {
+      if (!done) actions.slide(id, value);
+      else if (id === 'xrResolution') restartXR();
+      else if (id === 'textSize') actions.commitTextSize(); // (let go: the panels take the new size)
+    },
     onQueueEdit,
     onName: actions.nameProgression,
     // a saved progression dragged out of Load's list ("pick:load:<index>")

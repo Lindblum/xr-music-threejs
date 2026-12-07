@@ -198,7 +198,10 @@ function SliderTrack({ slider, label, disabled, onChange, onDone }) {
         if (dragging.current) onDone();
         dragging.current = false;
       }}
-      onPointerCancel={() => (dragging.current = false)}
+      onPointerCancel={() => {
+        if (dragging.current) onDone();
+        dragging.current = false;
+      }}
     >
       <span className="menu-track-fill" style={{ width: `${at}%` }} />
       <span className="menu-track-knob" style={{ left: `${at}%` }} />

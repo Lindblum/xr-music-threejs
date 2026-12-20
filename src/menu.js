@@ -164,7 +164,9 @@ export const XR_RESOLUTION = Object.freeze({ min: 0.5, max: 1, step: 0.05, defau
 export const STEREO_DEPTH = Object.freeze({ min: 0, max: 2, step: 0.1, default: 1 });
 /** Display → 3D Convergence: how far away, in metres, things sit at the screen's depth; nearer ones come out of it, farther ones go behind. */
 export const STEREO_CONVERGENCE = Object.freeze({ min: 0.5, max: 20, step: 0.5, default: 10 });
-export const SLIDERS = ['stereoDepth', 'stereoConvergence', 'volume', 'textSize', 'vibration', 'xrResolution'];
+/** Controls → Gyro Sensitivity: how far the view turns for a turn of the gamepad (as physics-sandbox-threejs's). */
+export const GYRO_SENSITIVITY = Object.freeze({ min: 0.25, max: 3, step: 0.25, default: 1 });
+export const SLIDERS = ['gyroSensitivity', 'stereoDepth', 'stereoConvergence', 'volume', 'textSize', 'vibration', 'xrResolution'];
 /** `v` on slider `range` ({ min, max, step }): within it, on a step (and no float dust: 0.3, not 0.30000000000000004). */
 export const snapToStep = (v, { min, max, step }) => Number((Math.round(Math.min(max, Math.max(min, v)) / step) * step).toFixed(4));
 
@@ -242,8 +244,24 @@ function instrumentItems(state) {
       title: 'Shortcut: T',
       dropdown: dropdown(state, 'tuning', TUNINGS.map((t) => t.name), TUNINGS.indexOf(state.tuning)),
     },
+    // which notes sound at a touch (a hand, a pick, the gaze, the mouse passing over: no trigger or click) and show bright
+    ...NOTE_TOUCH.map(({ id, key, label, title }) => ({
+      id,
+      label: `${label}: ${(state.noteTouch ?? NOTE_TOUCH_DEFAULT)[key] ? 'On' : 'Off'}`,
+      title,
+      row: 'noteTouch',
+      small: true,
+    })),
   ];
 }
+
+/** Music → the touch toggles: { id (the button's), key (in state.noteTouch), label, title }, in their row's order. */
+export const NOTE_TOUCH = [
+  { id: 'chordNotes', key: 'chord', label: 'Chord Notes', title: "The chord's notes (raised furthest) sound at a touch, without the trigger or a click, and show bright" },
+  { id: 'scaleNotes', key: 'scale', label: 'Scale Notes', title: "The scale's other notes sound at a touch, without the trigger or a click, and show bright" },
+  { id: 'offScaleNotes', key: 'off', label: 'Off-scale Notes', title: 'Notes outside the scale (and the chord) sound at a touch, without the trigger or a click, and show bright' },
+];
+const NOTE_TOUCH_DEFAULT = { chord: true, scale: true, off: false };
 
 /** Play / Pause, with where the progression is: "Pause: 2/4 · Beat 3". */
 function playLabel(state) {
@@ -589,6 +607,49 @@ function accessibilityItems(state) {
   ];
 }
 
+/**
+ * The Controls section's settings, before its guide: a gamepad's gyro turns and tilts the view
+ * beside the right stick, windowed (gyro.js, Gamepad.jsx; as physics-sandbox-threejs's).
+ * `env.gyro`: { supported (WebHID), name (the connected pad, or null), status }.
+ */
+function gyroItems(state, env) {
+  const gyro = env.gyro ?? {};
+  const inXRView = XR_VIEWS.includes(state.view);
+  const noWebHID = "This browser can't read a gamepad's gyro (it needs WebHID: Chrome or Edge on a computer)";
+  return [
+    {
+      id: 'gyroTurning',
+      label: `Gyro Turning: ${gyro.name ? (state.gyroTurning ? 'On' : 'Off') : 'No Gyro Found'}`,
+      icon: state.gyroTurning && gyro.name ? 'gyroOn' : 'gyroOff',
+      disabled: !gyro.name || inXRView,
+      title: inXRView
+        ? 'Not in XR: the headset turns you there'
+        : gyro.name
+          ? 'Turning the controller turns the view (left / right) and tilts it (up / down), as well as the right stick: the reticle aims with it'
+          : gyro.supported
+            ? 'No gyro found in a gamepad: Find Gyro Controller picks one (a PlayStation, PS4-style or Switch Pro controller; not one in Xbox mode)'
+            : noWebHID,
+    },
+    {
+      id: 'gyroSensitivity',
+      label: `Gyro Sensitivity: ${percent(state.gyroSensitivity ?? GYRO_SENSITIVITY.default)}`,
+      icon: 'gyroOn',
+      slider: { ...GYRO_SENSITIVITY, value: state.gyroSensitivity ?? GYRO_SENSITIVITY.default },
+      disabled: !gyro.name || inXRView,
+      title: gyro.name ? 'How far the view turns for a turn of the controller (100%: as far)' : 'No gyro found in a gamepad',
+    },
+    {
+      id: 'findGyro',
+      label: gyro.name ? `Gyro Controller: ${gyro.name}` : gyro.status ? `Find Gyro Controller: ${gyro.status}` : 'Find Gyro Controller',
+      icon: 'gyroOn',
+      disabled: !gyro.supported || inXRView,
+      title: gyro.supported
+        ? "Browsers don't pass a gamepad's gyro on: click here and pick the controller (PlayStation 4 or 5, Switch Pro) to read it directly. Once picked, it's found again by itself"
+        : noWebHID,
+    },
+  ];
+}
+
 /** Chords found by Analyze, to a row. */
 const ANALYSIS_COLUMNS = 4;
 
@@ -661,11 +722,19 @@ function analyzeItems(state) {
 const SECTIONS = [
   { id: 'analyze', label: 'Analyze', icon: 'analyze', items: analyzeItems },
   { id: 'music', label: 'Music', icon: 'instrument', items: (state) => [...instrumentItems(state), ...progressionItems(state)] },
-  // Controls: no settings, but a drawing of what the input last touched does (controlsGuide.js), as an item with `guide`
-  { id: 'controls', label: 'Controls', icon: 'controls', items: (state, env) => [{ id: 'guide:controls', guide: controlsGuide(env.input ?? 'mk', CONTROLS) }] },
+  // Controls: the gyro's settings, then a drawing of what the input last touched does (controlsGuide.js), as an item with `guide`
+  {
+    id: 'controls',
+    label: 'Controls',
+    icon: 'controls',
+    items: (state, env) => [...gyroItems(state, env), { id: 'guide:controls', guide: controlsGuide(env.input ?? 'mk', CONTROLS) }],
+  },
   { id: 'display', label: 'Display', icon: 'display', items: displayItems },
   { id: 'accessibility', label: 'Accessibility', icon: 'accessibility', items: accessibilityItems },
 ];
+
+/** Sections within another (section id -> the one it's in): opening one leaves its own open. */
+export const NESTED_SECTIONS = { chord: 'music' };
 
 /**
  * The buttons: each section's header, and its buttons beneath while it's
@@ -713,6 +782,7 @@ const SAMPLE_STATE = {
   quantize: 0,
   playOnSelect: 'off',
   velocity: false,
+  noteTouch: NOTE_TOUCH_DEFAULT,
   key: 0,
   bpm: BPMS[0],
   beatsPerMeasure: BEATS_PER_MEASURE[0],
@@ -727,6 +797,8 @@ const SAMPLE_STATE = {
   xrResolutionActive: null,
   stereoDepth: STEREO_DEPTH.default,
   stereoConvergence: STEREO_CONVERGENCE.default,
+  gyroTurning: false,
+  gyroSensitivity: GYRO_SENSITIVITY.default,
 };
 export const MENU_ROWS = menuItems({ ...SAMPLE_STATE, sections: ALL_OPEN }, {}).length;
 
@@ -755,6 +827,7 @@ export function possibleLabels(env) {
     ...QUANTIZE.map((q) => ({ quantize: q.division })),
     ...PLAY_ON_SELECT.map((p) => ({ playOnSelect: p.id })),
     { velocity: true },
+    { noteTouch: { chord: false, scale: false, off: true } },
     { controllerGuide: true },
     { volume: VOLUME.min },
     { volume: VOLUME.max },
@@ -819,5 +892,36 @@ export function possibleLabels(env) {
           });
         }
   for (const name of Object.values(INPUT_NAMES)) labels.add(`Controls: ${name}`);
+  // the gyro's, whatever's connected (indented in Controls)
+  for (const text of ['Gyro Turning: No Gyro Found', `Gyro Sensitivity: ${percent(GYRO_SENSITIVITY.max)}`, 'Find Gyro Controller: No Gyro in It', 'Gyro Controller: PS4-Style Controller'])
+    rows.set(text, { row: [{ text, span: 1, icon: true, trailing: false, slider: text.startsWith('Gyro Sensitivity') }], small: false, compact: false, group: false, indent: 1 });
   return [...labels, ...rows.values()];
+}
+
+/**
+ * What a gamepad steps through in the options panel (Gamepad.jsx), as laid out: rows, top to
+ * bottom, each the controls side by side in it, left to right: the gear first, then (open) every
+ * button, slider and dropdown choice that can be pressed (not disabled, not text to read, not the
+ * name field, which wants a keyboard). An open dropdown's choices come in its rows of `columns`.
+ * Each: { id, parent (the dropdown or section it's in: B goes back up to it), slider? }.
+ */
+export function focusRows(menu) {
+  const rows = [[{ id: MENU_TOGGLE, parent: null }]];
+  if (!menu.open) return rows;
+  const headers = []; // the section headers last met, by depth
+  const parentOf = (item) => ((item.indent ?? 0) > 0 ? (headers[item.indent - 1] ?? null) : null);
+  for (const block of menuBlocks(menu.items))
+    for (const row of block.rows) {
+      for (const item of row) if (item.section) headers[item.indent ?? 0] = item.id;
+      const live = row.filter((i) => !i.disabled && !i.info && !i.input && !i.guide).map((i) => ({ id: i.id, parent: parentOf(i), slider: i.slider }));
+      if (live.length) rows.push(live);
+      const open = row.find((i) => i.dropdown?.open);
+      if (!open) continue;
+      const { columns = 2, options } = open.dropdown;
+      for (let k = 0; k < options.length; k += columns) {
+        const choices = options.slice(k, k + columns).filter((o) => !o.disabled).map((o) => ({ id: o.id, parent: open.id }));
+        if (choices.length) rows.push(choices);
+      }
+    }
+  return rows;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { bevelBoxGeometry } from './bevelBox.js';
 import { fretStep, isInSteps, mod12, noteCss, noteName, noteRgb } from './music.js';
 
 // The Fretboard: one cube per string and fret, like a guitar neck stood up
@@ -8,8 +9,10 @@ import { fretStep, isInSteps, mod12, noteCss, noteName, noteRgb } from './music.
 // its note, with the name on its front face. Notes in the scale are bright
 // and stand out toward the player; the current chord's notes stand out
 // further (while a progression plays or is paused, its chord; otherwise the
-// key's triad), gliding there when it changes. Notes outside the scale (and
-// the chord) don't sound at a touch: the mouse has to
+// key's triad), gliding there when it changes. Music → Chord Notes, Scale Notes
+// and Off-scale Notes (`noteTouch`) choose which notes sound at a touch (the
+// mouse passing over, a hand, a pick, the gaze) and show bright: by default the
+// chord's and the scale's. The rest are dark, and don't: the mouse has to
 // press them (or drag over them with the button down), and a controller has
 // to hold its trigger. A note can be bent: taken by a grip (see Grab.jsx) and
 // pulled along the frets, a fret's width for each fret's step, it slides with
@@ -92,16 +95,27 @@ function labelTexture(note, inScale) {
   return labelTextures.get(id);
 }
 
-/** One material per cube face group: the sides in the note colour, the label on the front. */
-function cubeMaterials(cell) {
+/** One material per cube face group: the sides in the note colour, the label on the front (see paintCube). */
+function cubeMaterials() {
   const side = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
-  side.color.setRGB(...noteRgb(cell.note, cell.inScale), THREE.SRGBColorSpace);
-  const front = new THREE.MeshStandardMaterial({ map: labelTexture(cell.note, cell.inScale), roughness: 0.7, metalness: 0 });
+  const front = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
   // BoxGeometry groups: +x, -x, +y, -y, +z (front), -z
   return [side, side, side, side, front, side];
 }
 
-const geometry = new THREE.BoxGeometry(CUBE, CUBE, CUBE);
+/** A cube's materials coloured for its note, `bright` (it sounds at a touch) or dark. */
+function paintCube([side, , , , front], cell, bright) {
+  side.color.setRGB(...noteRgb(cell.note, bright), THREE.SRGBColorSpace);
+  front.map = labelTexture(cell.note, bright);
+  front.needsUpdate = true;
+}
+
+/** Whether a note sounds at a touch (and shows bright), by Music's toggles: a chord note, else a scale note, else an off-scale one. */
+const touchable = (noteTouch, inChord, inScale) => (inChord ? noteTouch.chord : inScale ? noteTouch.scale : noteTouch.off);
+const NOTE_TOUCH_DEFAULT = { chord: true, scale: true, off: false };
+
+export const BEVEL = 0.1; // the nodes' bevel, a share of their smallest edge
+const geometry = bevelBoxGeometry(CUBE, CUBE, CUBE, CUBE * BEVEL);
 
 /**
  * The Fretboard object: its notes and NeckFrame, in `boardRef`.
@@ -112,12 +126,13 @@ const geometry = new THREE.BoxGeometry(CUBE, CUBE, CUBE);
  * along the frets, in board metres). `onBend(index, semitones)` reports a
  * bent note's pitch as its cube moves.
  * `chord`: the current chord's pitch classes (a Set), or null for the key's
- * triad. `onHover(index | null, velocity)` reports the mouse: hovering sounds
- * notes in the scale or chord (at the mouse's speed as velocity, 0..1), and
+ * triad; `noteTouch`: Music's { chord, scale, off }, which notes sound at a touch
+ * and show bright. `onHover(index | null, velocity)` reports the mouse: hovering sounds
+ * the notes that sound at a touch (at the mouse's speed as velocity, 0..1), and
  * with the button down, any note; a click strikes at full velocity. Each cube's mesh
  * carries `userData.playable`, whether a touch sounds it.
  */
-export function Fretboard({ boardRef, cells, chord, touches, handles, hoverEnabled, onHover, onBend, position, scale }) {
+export function Fretboard({ boardRef, cells, chord, noteTouch = NOTE_TOUCH_DEFAULT, touches, handles, hoverEnabled, onHover, onBend, position, scale }) {
   const strings = cells.length / FRETS;
   const meshes = useRef([]);
   const bent = useRef([]); // each cell's bend last reported, in semitones
@@ -126,7 +141,9 @@ export function Fretboard({ boardRef, cells, chord, touches, handles, hoverEnabl
   }, [cells]);
   const materials = useMemo(() => cells.map(cubeMaterials), [cells]);
   const inChord = useMemo(() => cells.map((cell) => (chord ? chord.has(mod12(cell.note)) : cell.inChord)), [cells, chord]);
-  const playable = useMemo(() => cells.map((cell, i) => cell.inScale || inChord[i]), [cells, inChord]);
+  const playable = useMemo(() => cells.map((cell, i) => touchable(noteTouch, inChord[i], cell.inScale)), [cells, inChord, noteTouch]);
+  // the notes that sound at a touch bright, the rest dark (repainted as the chord or the toggles change)
+  useEffect(() => cells.forEach((cell, i) => paintCube(materials[i], cell, playable[i])), [cells, materials, playable]);
   const controls = useThree((s) => s.controls);
   const strumming = useRef(false); // the button went down on the board and is still down
   const mouse = useRef({ x: 0, y: 0, t: 0, speed: 0 }); // the pointer's last place and its speed, px per second

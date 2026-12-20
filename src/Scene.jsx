@@ -10,11 +10,13 @@ import { Pick } from './Pick.jsx';
 import { ChordFrame, FilterFrame, ToolFrame, chordFrameOffset, filterFrameOffsetY, toolFrameOffset } from './SideFrames.jsx';
 import { XRMenuPanel, XRViewPanel } from './XRMenuPanel.jsx';
 import { CSS_PX_M } from './DomPanel.jsx';
+import { SmoothDolly } from './SmoothDolly.jsx';
 import { ControllerGuide } from './ControllerGuide.jsx';
 import { EYE_SEPARATION, SideBySide } from './SideBySide.jsx';
 import { CameraBackground, CardboardRig } from './Cardboard.jsx';
 import { GazeReticle } from './Gaze.jsx';
 import { PhoneStereoCameraFeed, PhoneStereoXR } from './PhoneStereo.jsx';
+import { GamepadControls, look } from './Gamepad.jsx';
 import { SOLID_BACKGROUND, STEREO_VIEWS } from './menu.js';
 import { xrTexts } from './controls.js';
 import { allNotesOff, noteOff, noteOn, setBend } from './audio.js';
@@ -102,6 +104,56 @@ function StereoMenu({ menu, full, depth, convergence }) {
       <XRMenuPanel menu={menu} overlay groupRef={group} />
     </group>
   );
+}
+
+const MOUSE_LOOK_TURN = Math.PI / 2; // radians a drag the view's height turns it
+
+/**
+ * Windowed, a left-drag (or one finger's) turns the view where the camera stands, as the gamepad's
+ * right stick does (Gamepad.jsx's look), and the same way: dragged right, the view turns right; up,
+ * it looks up. A finger drags the scene round instead (it follows the finger). A drag the view's
+ * height turns it a quarter turn (MOUSE_LOOK_TURN). Not while the orbit controls are off (a strum
+ * across the notes, the pointer on the 3D views' panel); the wheel and right-drag still zoom and pan.
+ */
+function MouseLook() {
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const controls = useThree((s) => s.controls);
+  useEffect(() => {
+    if (!controls) return;
+    const el = gl.domElement;
+    const down = new Map(); // pointer id -> where it last was
+    const onDown = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    };
+    const onMove = (e) => {
+      const p = down.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (down.size !== 1 || !controls.enabled || (!dx && !dy)) return; // (two fingers: the orbit controls' pinch and pan)
+      // a quarter turn per screen height; the mouse turns as the right stick does (dragged right: the
+      // view turns right; up: looks up), a finger drags the scene round with it (as touch screens do)
+      const k = (MOUSE_LOOK_TURN / el.clientHeight) * (e.pointerType === 'mouse' ? -1 : 1);
+      look(camera, controls, dx * k, dy * k);
+      controls.update();
+    };
+    const onUp = (e) => down.delete(e.pointerId);
+    el.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [gl, camera, controls]);
+  return null;
 }
 
 /** Where the first pick is docked: nowhere yet, until controllers show up (see Grab.jsx). */
@@ -337,7 +389,8 @@ function useTouches(cells, instrument, velocitySensitive, instrumentOf) {
  * the chord raised, if it's on the chart, and `onChord(chord)` a chord chosen
  * there. `effectAmounts.current` is the FilterFrame's sliders (effect id ->
  * 0..1), set by `onEffectSlide(id, amount)`, and `onEffectSwitch(id)` presses a
- * switch there: an effect's, or RESET_EFFECTS.
+ * switch there: an effect's, or RESET_EFFECTS. `padActions`: what the gamepad does besides moving and
+ * playing (see Gamepad.jsx).
  */
 export default function Scene({
   cells,
@@ -356,6 +409,7 @@ export default function Scene({
   screenMenu,
   instrumentChoice,
   onExitXR,
+  padActions,
 }) {
   const inSession = useXR((s) => s.mode === 'immersive-vr' || s.mode === 'immersive-ar');
   const inAR = useXR((s) => s.mode === 'immersive-ar');
@@ -547,6 +601,7 @@ export default function Scene({
         scale={START_SCALE}
         cells={cells}
         chord={chord}
+        noteTouch={state.noteTouch}
         touches={touches}
         handles={handles}
         hoverEnabled={!immersive}
@@ -630,12 +685,28 @@ export default function Scene({
         )}
       </Player>
       {immersive && !hasControllers && <GazeReticle />}
+      {/* a gamepad, windowed (in XR the controllers are the gamepads): it moves you, aims at notes and chords, and works the panel */}
+      <GamepadControls
+        enabled={!immersive}
+        dim={!STEREO_VIEWS.includes(state.view)}
+        menu={menu}
+        board={board}
+        chordFrame={chordFrame}
+        chart={chart}
+        selectedChord={selectedChord}
+        press={press}
+        onChord={onChord}
+        actions={padActions}
+      />
       {inSession && <ControllerGuide on={state.controllerGuide} textsOf={guideTexts} scale={state.textSize} />}
       {state.handheld ? (
         <CardboardRig split={state.stereo} />
       ) : (
         <IfInSessionMode deny={['immersive-vr', 'immersive-ar']}>
-          <OrbitControls makeDefault target={ORBIT_TARGET} enableDamping minDistance={0.3} maxDistance={8} />
+          {/* (its own orbit off: a drag turns the view in place instead, MouseLook) */}
+          <OrbitControls makeDefault target={ORBIT_TARGET} enableDamping enableRotate={false} minDistance={0.3} maxDistance={8} />
+          <SmoothDolly />
+          <MouseLook />
         </IfInSessionMode>
       )}
     </>

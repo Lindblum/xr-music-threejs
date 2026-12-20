@@ -11,6 +11,9 @@ import { elementAtPoint } from './DomPanel.jsx';
 // input can't be dragged from a panel), the dragged chord's ghost kept on
 // the panel, the panel resized within its own limits and its size kept on
 // this device.
+//
+// Each control carries its id as `data-menu-id`; the one a gamepad has reached is marked
+// `data-pad-focus` (see Gamepad.jsx), lit by the CSS.
 
 /** Set inside an XR (or 3D view) panel: see above. */
 const XrContext = createContext(false);
@@ -248,7 +251,7 @@ function MenuButton({ item, onSelect, onSlide, onName, queue }) {
   // a slider: its name and value, the track on the right
   if (item.slider)
     return (
-      <label className={`menu-btn menu-slider${item.disabled ? ' disabled' : ''}`} title={item.title}>
+      <label className={`menu-btn menu-slider${item.disabled ? ' disabled' : ''}`} title={item.title} data-menu-id={item.id}>
         {item.icon && <Icon name={item.icon} />}
         <Label text={item.label} />
         {xr ? (
@@ -291,6 +294,7 @@ function MenuButton({ item, onSelect, onSlide, onName, queue }) {
       aria-expanded={item.dropdown ? item.dropdown.open : undefined}
       aria-current={item.current || undefined}
       data-queue-index={queued ? item.queueIndex : undefined}
+      data-menu-id={item.id}
       style={item.current && item.color ? beatStyle(item) : undefined}
       onClick={() => (!queued || !queue?.wasDrag()) && onSelect(item.id)}
       {...(queued && queue ? queue.handlers(item) : {})}
@@ -323,6 +327,7 @@ function MenuOptions({ dropdown, onSelect, optionDrag }) {
             .filter(Boolean)
             .join(' ')}
           role="option"
+          data-menu-id={option.id}
           aria-selected={option.selected}
           aria-disabled={option.disabled || undefined}
           disabled={option.disabled}
@@ -359,6 +364,9 @@ function MenuRow({ row, onSelect, onSlide, onName, queue, optionDrag }) {
   );
 }
 
+/** An icon's stand-in in the sizer: a blank box its size (every icon's 1.25em square), no SVG to parse. */
+const SizerIcon = () => <span className="icon" style={{ width: '1.25em', height: '1.25em' }} />;
+
 /** A label's stand-in in the sizer: as wide as its button would be. */
 function SizerButton({ text, compact, icon = true, small, trailing = true, slider }) {
   return compact ? (
@@ -367,9 +375,9 @@ function SizerButton({ text, compact, icon = true, small, trailing = true, slide
     </div>
   ) : (
     <div className={`menu-btn${small ? ' small' : ''}${slider ? ' menu-slider' : ''}`}>
-      {icon && <Icon name="instrument" />}
+      {icon && <SizerIcon />}
       <Label text={text} />
-      {trailing && <Icon name="dropdown" />}
+      {trailing && <SizerIcon />}
       {slider && <input type="range" tabIndex={-1} readOnly />}
     </div>
   );
@@ -421,12 +429,55 @@ function MenuButtons({ items, labels, onSelect, onSlide, onQueueEdit, onName, on
   );
 }
 
+const widestCache = new WeakMap(); // possibleLabels' list -> widestLabels'
+const SIZER_KEEP = 3; // the sizer keeps this many of the widest texts per place (a margin for the canvas's guess at the fonts)
+
 /**
- * Invisible, zero-height copies of every possible label (and row of them),
- * which set the panel's width. There are thousands, and they never change, so
- * a menu update doesn't re-render them.
+ * The few of `labels` (possibleLabels') that could be the widest: among labels laid out alike (the
+ * same row's shape: its spans, icons, chevrons, sliders, size and indent), only the longest texts
+ * in each column can set the width, so the rest are dropped. possibleLabels lists thousands (every
+ * key × chord × modifier…), and building and laying out all of them each time Options opened froze
+ * the page for half a second or more. Texts are ranked by a canvas's measure, in one font; each
+ * button's padding and icons are the same for every label of its shape, so only the text decides.
  */
-const MenuSizer = memo(function MenuSizer({ labels }) {
+function widestLabels(labels) {
+  const g = document.createElement('canvas').getContext('2d');
+  g.font = `14px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`;
+  const widths = new Map();
+  const width = (text) => {
+    let w = widths.get(text);
+    if (w == null) widths.set(text, (w = g.measureText(text).width));
+    return w;
+  };
+  const shapes = new Map(); // a shape -> its labels
+  for (const entry of labels) {
+    const shape =
+      typeof entry === 'string'
+        ? ''
+        : JSON.stringify([entry.small, entry.compact, entry.group, entry.indent, entry.row.map(({ span, icon, trailing, slider }) => [span, icon, trailing, slider])]);
+    if (!shapes.has(shape)) shapes.set(shape, []);
+    shapes.get(shape).push(entry);
+  }
+  const kept = new Set();
+  for (const entries of shapes.values()) {
+    const columns = typeof entries[0] === 'string' ? 1 : entries[0].row.length;
+    for (let c = 0; c < columns; c++) {
+      const text = (entry) => (typeof entry === 'string' ? entry : entry.row[c].text);
+      [...entries].sort((a, b) => width(text(b)) - width(text(a))).slice(0, SIZER_KEEP).forEach((entry) => kept.add(entry));
+    }
+  }
+  return labels.filter((entry) => kept.has(entry));
+}
+
+/**
+ * Invisible, zero-height copies of the possible labels (and rows of them) that could be the widest
+ * (widestLabels), which set the panel's width. They never change, so a menu update doesn't
+ * re-render them.
+ */
+const MenuSizer = memo(function MenuSizer({ labels: all }) {
+  // (worked out once per list: the panel unmounts its sizer when closed)
+  let labels = widestCache.get(all);
+  if (!labels) widestCache.set(all, (labels = widestLabels(all)));
   return (
     <div className="menu-sizer" aria-hidden="true">
       {labels.map((entry) => {
@@ -536,6 +587,7 @@ export function Hud({ menu, notes = [], xr = false }) {
       aria-label={menu.open ? 'Hide options' : 'Show options'}
       aria-expanded={menu.open}
       title="Options"
+      data-menu-id={MENU_TOGGLE}
     >
       <Icon name="gear" />
     </button>

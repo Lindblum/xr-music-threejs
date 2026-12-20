@@ -9,11 +9,11 @@ export const xrTexts = (hand) => ({
   menu: hand === 'left' ? 'Leave XR' : '',
 });
 
-/** Each input's controls (see controlsGuide.js): no gamepad controls yet. */
+/** Each input's controls (see controlsGuide.js). The gamepad's are Gamepad.jsx's, windowed. */
 export const CONTROLS = {
   mk: {
     mouse: {
-      left: 'Click a note: play it\nDrag across notes: strum\nDrag elsewhere: orbit',
+      left: 'Click a note: play it\nDrag across notes: strum\nDrag elsewhere: look round (turn in place)',
       middle: 'Drag: zoom',
       wheel: 'Zoom',
       right: 'Drag: pan',
@@ -30,6 +30,24 @@ export const CONTROLS = {
       { keys: ['Enter'], action: 'Options' },
     ],
   },
-  pad: null,
+  touch: {
+    tap: 'Tap a note: play it',
+    drag: 'Drag across notes: strum; elsewhere: look round',
+    pinch: 'Pinch: zoom',
+    twoDrag: 'Two-finger drag: pan',
+  },
+  pad: {
+    L: 'Move (level, the way you face)\nOptions: step',
+    L3: 'Twice as fast (till the stick’s let go)',
+    R: 'Look round (the reticle touching a bright note plays it)',
+    A: 'Play the note aimed at (held: strum across); choose the chord aimed at\nOptions: press',
+    RT: 'Play, as hard as it’s pulled',
+    B: 'Stop\nOptions: back a level / out',
+    X: 'Play / pause',
+    LB: 'Previous chord of the key',
+    RB: 'Next chord of the key',
+    start: 'Options',
+    dpad: '↑ / ↓: rise / sink\n← / →: instrument\nOptions: step, ← / → a slider',
+  },
   xr: { left: xrTexts('left'), right: xrTexts('right') },
 };

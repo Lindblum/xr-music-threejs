@@ -74,7 +74,7 @@ button {
   padding: 6px 10px;
   cursor: pointer;
 }
-button:hover { background: rgba(255, 255, 255, 0.16); }
+button:hover { background: rgba(90, 160, 255, 0.3); }
 
 /* options: equal-width grey buttons, one per setting, "icon  Name: Value" */
 .menu-items { display: flex; flex-direction: column; gap: var(--ui-gap); }
@@ -98,7 +98,7 @@ button:hover { background: rgba(255, 255, 255, 0.16); }
   text-align: left;
   font-size: calc(14.5px * var(--text-scale));
 }
-.menu-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.4); }
+.menu-btn:hover:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
 .menu-btn:disabled { opacity: 0.45; cursor: default; }
 /* just text to read, in a button's shape: no hover, a fainter frame */
 .menu-btn.info { cursor: default; background: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.08); }
@@ -221,13 +221,13 @@ button:hover { background: rgba(255, 255, 255, 0.16); }
   text-align: left;
   font-size: calc(13.5px * var(--text-scale));
 }
-.menu-option:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.4); }
+.menu-option:hover:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
 /* a choice this device can't have */
 .menu-option:disabled { color: rgba(232, 236, 246, 0.4); cursor: default; } /* dimmed by colour: its icon follows, and opacity over the panel's blur can smear the text */
 /* a choice dragged out of the panel to delete it (Load's saved progressions) */
 .menu-option.removable { cursor: grab; touch-action: none; }
 .menu-option.removable.dragging { opacity: 0.35; cursor: grabbing; }
-.menu-option.selected { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.45); }
+.menu-option.selected { background: rgba(90, 160, 255, 0.28); border-color: rgba(90, 160, 255, 0.7); } /* (the focus ring's blue, #5aa0ff: physics-sandbox's) */
 .menu-option .option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* the panel never runs off the screen (the column it's in doesn't): its header stays, the buttons scroll */
@@ -269,12 +269,18 @@ button:hover { background: rgba(255, 255, 255, 0.16); }
    a little more solid, as tall as about 57 cm before they scroll; what's pointed at lights as :hover would */
 .hud.xr { background: rgba(12, 16, 28, 0.92); backdrop-filter: none; -webkit-backdrop-filter: none; max-width: none; max-height: 810px; }
 .hud.xr .queue-ghost { position: absolute; }
-button[data-xr-hover] { background: rgba(255, 255, 255, 0.16); }
-.menu-btn[data-xr-hover]:not(:disabled) { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.4); }
-.menu-option[data-xr-hover]:not(:disabled) { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.4); }
+button[data-xr-hover] { background: rgba(90, 160, 255, 0.3); }
+.menu-btn[data-xr-hover]:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
+.menu-option[data-xr-hover]:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
 .hud-resize[data-xr-hover] { opacity: 1; }
 .menu-track[data-xr-hover] .menu-track-knob { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5); }
 .hud.xr.panel-error { display: block; width: 360px; padding: var(--ui-panel-pad); color: #ffb4a8; }
 
 /* Options → Controls: the drawing of what the input last touched does (controlsGuide.js) */
 .controls-guide svg { display: block; width: 100%; max-width: 420px; height: auto; } /* (wider, its text would outgrow the menu's) */
+
+/* the gamepad in a panel (Gamepad.jsx): the control it has reached lit, ringed in the sliders' blue; and while a panel
+   has the controls' focus (the gamepad's, or a click's), the rest of the window dimmed beneath the panels (threejs-ui) */
+[data-pad-focus] { background: rgba(90, 160, 255, 0.42) !important; border-color: rgba(90, 160, 255, 0.9) !important; outline: 2px solid #5aa0ff; outline-offset: -2px; }
+body.menu-focus::after { content: ''; position: fixed; inset: 0; z-index: 1; background: rgba(0, 0, 0, 0.25); pointer-events: none; }
+body.menu-focus .hud-stack { z-index: 2; }

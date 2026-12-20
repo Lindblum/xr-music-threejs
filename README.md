@@ -25,6 +25,26 @@ Settings and the progression persist in a cookie.
 | `K`, `S`, `T`, `E` | Cycle key, scale, tuning, echo |
 | `Enter` | Show / hide the panel |
 
+## Mouse and gamepad
+
+Drag the mouse (or one finger) on empty space to look round, turning in place; drag across notes to strum. Right-drag pans, the wheel zooms.
+
+A gamepad works windowed (in XR the controllers do):
+
+| Control | Scene | Options |
+| --- | --- | --- |
+| Left stick | Move (L3: twice as fast till it's let go) | Step |
+| Right stick | Look round: the reticle touching a bright (touch-to-play) note plays it | |
+| A | Play the note under the reticle (held: strum across); choose a chord | Press |
+| RT | Play, as hard as it's pulled | |
+| B | Stop | Back a level / out |
+| X | Play / pause | |
+| LB / RB | Previous / next chord of the key | |
+| D-pad | ↑ ↓ rise / sink, ← → instrument | Step, ← → a slider |
+| Start | Options | Close Options |
+
+With a PlayStation or Switch Pro pad in Chrome or Edge, Options → Controls → Find Gyro Controller and Gyro Turning let you aim by turning the pad.
+
 ## Develop
 
 ```sh

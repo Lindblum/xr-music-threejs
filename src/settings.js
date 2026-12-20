@@ -5,7 +5,7 @@
 
 import { EFFECTS, INSTRUMENTS } from './audio.js';
 import { ALTERATIONS, CHORD_MODIFIERS, CHORD_TYPES, SCALES, TUNINGS } from './music.js';
-import { BACKGROUNDS, BEATS_PER_MEASURE, BPMS, PLAY_ON_SELECT, QUANTIZE, STEREO_CONVERGENCE, STEREO_DEPTH, TEXT_SIZE, VIBRATION, VOLUME, XR_RESOLUTION, snapToStep } from './menu.js';
+import { BACKGROUNDS, BEATS_PER_MEASURE, BPMS, GYRO_SENSITIVITY, PLAY_ON_SELECT, QUANTIZE, STEREO_CONVERGENCE, STEREO_DEPTH, TEXT_SIZE, VIBRATION, VOLUME, XR_RESOLUTION, snapToStep } from './menu.js';
 
 const COOKIE = 'xr-music-settings';
 const MAX_AGE = 60 * 60 * 24 * 365; // a year, renewed on every change
@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS = {
   effectAmounts: Object.fromEntries(EFFECTS.map((e) => [e.id, e.amount])), // ...and where each one's slider is, 0..1
   background: 'skybox', // see BACKGROUNDS
   velocity: false, // notes as loud as they're struck hard
+  noteTouch: { chord: true, scale: true, off: false }, // which notes sound at a touch (no trigger or click) and show bright: the chord's, the scale's, the rest
   playOnSelect: 'off', // what's played when a chord in the queue is selected or landed on: 'off' | 'root' | 'chord'
   bpm: 100,
   beatsPerMeasure: 4,
@@ -34,6 +35,8 @@ export const DEFAULT_SETTINGS = {
   xrResolution: XR_RESOLUTION.default, // Display: the headset's framebuffer scale
   stereoDepth: STEREO_DEPTH.default, // ...3D Depth: the 3D: SBS eyes' separation, a share of 64 mm
   stereoConvergence: STEREO_CONVERGENCE.default, // ...3D Convergence: the 3D: SBS screen's distance, metres
+  gyroTurning: false, // Controls: a gamepad's gyro turns the view (see gyro.js)
+  gyroSensitivity: GYRO_SENSITIVITY.default, // ...how far, for a turn of the pad
 };
 
 // the effects in the order their sliders were once saved, as a plain list
@@ -80,6 +83,7 @@ export function loadSettings() {
       Object.keys(d.effects).map((id) => [id, Array.isArray(saved.effects) ? saved.effects.includes(id) : id === 'echo' && Boolean(saved.echo)]),
     ),
     velocity: Boolean(saved.velocity),
+    noteTouch: Object.fromEntries(Object.entries(d.noteTouch).map(([k, v]) => [k, typeof saved.noteTouch?.[k] === 'boolean' ? saved.noteTouch[k] : v])),
     // (once a plain on / off: on was the whole chord)
     playOnSelect:
       saved.playOnSelect === true ? 'chord' : pick(PLAY_ON_SELECT.some((p) => p.id === saved.playOnSelect), saved.playOnSelect, d.playOnSelect),
@@ -94,6 +98,8 @@ export function loadSettings() {
     xrResolution: onScale(saved.xrResolution, XR_RESOLUTION) ?? d.xrResolution,
     stereoDepth: onScale(saved.stereoDepth, STEREO_DEPTH) ?? d.stereoDepth,
     stereoConvergence: onScale(saved.stereoConvergence, STEREO_CONVERGENCE) ?? d.stereoConvergence,
+    gyroTurning: saved.gyroTurning === true,
+    gyroSensitivity: onScale(saved.gyroSensitivity, GYRO_SENSITIVITY) ?? d.gyroSensitivity,
   };
 }
 
@@ -111,6 +117,7 @@ export function saveSettings(s) {
     background: s.background,
     playOnSelect: s.playOnSelect,
     velocity: s.velocity,
+    noteTouch: s.noteTouch,
     bpm: s.bpm,
     beats: s.beatsPerMeasure,
     progression: s.progression.map(packChord),
@@ -122,6 +129,8 @@ export function saveSettings(s) {
     xrResolution: s.xrResolution,
     stereoDepth: s.stereoDepth,
     stereoConvergence: s.stereoConvergence,
+    gyroTurning: s.gyroTurning,
+    gyroSensitivity: s.gyroSensitivity,
   });
   writeCookie(COOKIE, value);
 }

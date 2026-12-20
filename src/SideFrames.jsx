@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { FRAME_BORDER, FRAME_HELD, FRAME_TOUCHED, FrameMoulding, frameSize, touchesMoulding } from './Fretboard.jsx';
+import { bevelBoxGeometry } from './bevelBox.js';
+import { BEVEL, FRAME_BORDER, FRAME_HELD, FRAME_TOUCHED, FrameMoulding, frameSize, touchesMoulding } from './Fretboard.jsx';
 import { chordName, noteCss, noteRgb, sameChord } from './music.js';
 import { PICK_COLOR, pickGeometry } from './Pick.jsx';
 import { EFFECTS } from './audio.js';
@@ -109,7 +110,7 @@ function labelTexture(chord) {
   return labelTextures.get(name);
 }
 
-const nodeGeometry = new THREE.BoxGeometry(NODE_W, NODE_H, NODE_D);
+const nodeGeometry = bevelBoxGeometry(NODE_W, NODE_H, NODE_D, NODE_D * BEVEL);
 
 /** The chart's nodes, each { chord, position } in ChordFrame space: triads in the left column, 7ths in the right. */
 function chartNodes(chart) {

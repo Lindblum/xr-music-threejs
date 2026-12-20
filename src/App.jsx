@@ -21,6 +21,9 @@ import {
   BPMS,
   CHORD_PREFIX,
   DROPDOWNS,
+  GYRO_SENSITIVITY,
+  NESTED_SECTIONS,
+  NOTE_TOUCH,
   XR_VIEWS,
   SECTION_PREFIX,
   PICK_PREFIX,
@@ -42,6 +45,8 @@ import {
 } from './menu.js';
 import { setVibration } from './Touch.jsx';
 import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
+import { gyroName, gyroSupported, requestGyro, restoreGyro, subscribeGyro } from './gyro.js';
+import { gyroUse } from './Gamepad.jsx';
 
 // View Mode: Normal and 3D: SBS (Half, for 3D TVs and projectors; Full, for
 // phone viewers like Cardboard) are windowed; Display → 3D Depth and 3D
@@ -114,6 +119,7 @@ function useMusicState() {
   const [quantize, setQuantize] = useState(saved.quantize); // steps per beat notes wait for (0: off)
   const [effects, setEffects] = useState(saved.effects); // the FilterFrame's effects switched in: id -> true (see EFFECTS)
   const [velocity, setVelocity] = useState(saved.velocity); // notes as loud as they're struck hard
+  const [noteTouch, setNoteTouch] = useState(saved.noteTouch); // which notes sound at a touch and show bright: { chord, scale, off }
   const [playOnSelect, setPlayOnSelect] = useState(saved.playOnSelect); // played on selecting a chord: 'off' | 'root' | 'chord'
   const [background, setBackground] = useState(saved.background); // 'solid' | 'skybox' | 'passthrough'
   const [volume, setVolumeLevel] = useState(saved.volume); // Accessibility: the interface's sounds (the menu tick)
@@ -144,6 +150,8 @@ function useMusicState() {
   const [xrResolution, setXrResolution] = useState(saved.xrResolution); // Display: the headset's framebuffer scale
   const [stereoDepth, setStereoDepth] = useState(saved.stereoDepth); // ...3D Depth (3D: SBS)
   const [stereoConvergence, setStereoConvergence] = useState(saved.stereoConvergence); // ...3D Convergence, metres
+  const [gyroTurning, setGyroTurning] = useState(saved.gyroTurning); // Controls: a gamepad's gyro turns the view (see gyro.js)
+  const [gyroSensitivity, setGyroSensitivity] = useState(saved.gyroSensitivity); // ...how far
   const [menuOpen, setMenuOpen] = useState(true); // shared by the windowed and XR panels
   const [sections, setSections] = useState({ music: true }); // the menu's sections open: id -> true (see menu.js)
   const [dropdown, setDropdown] = useState(null); // the dropdown whose list is open
@@ -164,9 +172,9 @@ function useMusicState() {
   // the FilterFrame's sliders, effect id -> 0..1: they move every frame while dragged, so they're no state (see SideFrames.jsx)
   const effectAmounts = useRef(saved.effectAmounts);
   const latest = useRef(null); // the settings as they are now, for saving the sliders with
-  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, playOnSelect, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence };
+  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, gyroTurning, gyroSensitivity };
   const save = useCallback(() => saveSettings({ ...latest.current, effectAmounts: effectAmounts.current }), []);
-  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, playOnSelect, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence]);
+  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, gyroTurning, gyroSensitivity]);
   // a slider moved: heard at once, and saved once it's been still a moment
   const saveTimer = useRef(null);
   const slideEffect = useCallback(
@@ -194,7 +202,10 @@ function useMusicState() {
       /** Every effect switched out (see App for the sliders). */
       clearEffects: () => setEffects(DEFAULT_SETTINGS.effects),
       toggleVelocity: () => setVelocity((v) => !v),
+      /** Music → Chord / Scale / Off-scale Notes: `key` 'chord' | 'scale' | 'off' sounding at a touch, or not. */
+      toggleNoteTouch: (key) => setNoteTouch((t) => ({ ...t, [key]: !t[key] })),
       toggleControllerGuide: () => setControllerGuide((v) => !v),
+      toggleGyroTurning: () => setGyroTurning((v) => !v),
       /** Accessibility's sliders: Volume, Text Size and Vibration (see menu.js), each kept on its steps. */
       commitTextSize,
       slide: (id, value) => {
@@ -204,10 +215,14 @@ function useMusicState() {
         else if (id === 'xrResolution') setXrResolution(snapToStep(value, XR_RESOLUTION));
         else if (id === 'stereoDepth') setStereoDepth(snapToStep(value, STEREO_DEPTH));
         else if (id === 'stereoConvergence') setStereoConvergence(snapToStep(value, STEREO_CONVERGENCE));
+        else if (id === 'gyroSensitivity') setGyroSensitivity(snapToStep(value, GYRO_SENSITIVITY));
       },
       toggleMenu: () => setMenuOpen((v) => !v),
       toggleSection: (id) => {
-        setSections((s) => ({ [id]: !s[id] })); // (one at a time, to save the panel's height: threejs-ui)
+        // one open at a time per level, to save the panel's height (threejs-ui): opening one closes the others
+        // beside it; a section within another (Music → Chord) leaves the one it's in open
+        const within = NESTED_SECTIONS[id];
+        setSections((s) => (within ? { [within]: s[within], [id]: !s[id] } : { [id]: !s[id] }));
         setDropdown(null);
       },
       toggleDropdown: (id) => setDropdown((d) => (d === id ? null : id)),
@@ -315,6 +330,7 @@ function useMusicState() {
     quantize,
     effects,
     velocity,
+    noteTouch,
     playOnSelect,
     background,
     menuOpen,
@@ -335,6 +351,8 @@ function useMusicState() {
     xrResolution,
     stereoDepth,
     stereoConvergence,
+    gyroTurning,
+    gyroSensitivity,
   };
   return [state, actions, { effectAmounts, slideEffect }];
 }
@@ -601,6 +619,14 @@ export default function App() {
   // motion-sensor view, or in an AR session's DOM overlay (without one, the panel in the scene it is)
   const screenMenu = view === 'phoneAR' && (!sessionActive || store.getState().session?.domOverlayState != null);
   const [error, setError] = useState(null);
+  // Controls → Gyro Turning: the pad picked before is found again by itself; Find Gyro Controller picks one (gyro.js)
+  const gyro = useSyncExternalStore(subscribeGyro, gyroName);
+  const [gyroStatus, setGyroStatus] = useState(null);
+  useEffect(() => {
+    restoreGyro();
+  }, []);
+  gyroUse.on = state.gyroTurning && Boolean(gyro) && !inXR; // (the gamepad's frame reads it: Gamepad.jsx)
+  gyroUse.sensitivity = state.gyroSensitivity;
 
   // into an XR view, straight from the tap
   const enterXR = async (stereo) => {
@@ -705,7 +731,16 @@ export default function App() {
       }
     } else if (DROPDOWNS.includes(id)) actions.toggleDropdown(id);
     else if (id === 'velocity') actions.toggleVelocity();
+    else if (NOTE_TOUCH.some((t) => t.id === id)) actions.toggleNoteTouch(NOTE_TOUCH.find((t) => t.id === id).key);
     else if (id === 'controllerGuide') actions.toggleControllerGuide();
+    else if (id === 'gyroTurning') actions.toggleGyroTurning();
+    else if (id === 'findGyro') {
+      // (the browser's device chooser: it needs a click, so a gamepad's press may be refused)
+      setGyroStatus(null);
+      requestGyro()
+        .then((found) => setGyroStatus(found === '' ? 'No Gyro in It' : null))
+        .catch(() => setGyroStatus('Not Found'));
+    }
     else if (id === 'play') player.toggle();
     else if (id.startsWith(CHORD_PREFIX)) {
       const index = Number(id.slice(CHORD_PREFIX.length));
@@ -758,7 +793,7 @@ export default function App() {
       : phone
         ? `XR: phone AR, tracked, ${phoneStereo ? 'stereo' : 'mono'}`
         : `XR: headset ${sessionMode === 'immersive-ar' ? 'AR' : 'VR'}`;
-  const env = { xrSupported, passthroughAvailable, checking: !support.checked, phone, headset, input };
+  const env = { xrSupported, passthroughAvailable, checking: !support.checked, phone, headset, input, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus } };
   const labels = useMemo(() => possibleLabels({ xrSupported, passthroughAvailable, phone, headset }), [xrSupported, passthroughAvailable, phone, headset]);
   const menu = {
     title: MENU_TITLE,
@@ -787,6 +822,8 @@ export default function App() {
     : !viewUnavailable('xr', env)
       ? { icon: 'vr', label: 'XR: Headset', onClick: () => selectView('xr') }
       : null;
+  // what the gamepad does in the scene, besides moving and playing (Gamepad.jsx)
+  const padActions = { togglePlay: player.toggle, stop: player.stop, nextInstrument: actions.nextInstrument };
   const notes = [
     state.saveError && { text: state.saveError, error: true },
     sample === 'error' && { text: `Couldn't load ${state.instrument}.`, error: true },
@@ -815,6 +852,7 @@ export default function App() {
             menuPressed={menuPressed}
             instrumentChoice={instrumentChoice}
             screenMenu={screenMenu}
+            padActions={padActions}
           />
         </XR>
       </Canvas>

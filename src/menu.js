@@ -144,7 +144,7 @@ export const QUANTIZE = [
   { division: 4, name: '¼ Beat' },
 ];
 
-/** Progression → Play on Select: what's played when a chord is selected, or landed on. */
+/** Progression → Play on Measure / Play on Beat: what's played as a chord is selected or a measure starts, and on each beat. */
 export const PLAY_ON_SELECT = [
   { id: 'off', name: 'Off' },
   { id: 'root', name: 'Chord Root' },
@@ -174,7 +174,7 @@ export const snapToStep = (v, { min, max, step }) => Number((Math.round(Math.min
 export const CHORD_PREFIX = 'chord-';
 
 /** The dropdowns' ids. */
-export const DROPDOWNS = ['instrument', 'quantize', 'playOnSelect', 'scale', 'key', 'tuning', 'bpm', 'beats', 'stock', 'load', 'degree', 'alteration', 'quality', 'modifier', 'background', 'view'];
+export const DROPDOWNS = ['instrument', 'quantize', 'playOnSelect', 'playOnBeat', 'scale', 'key', 'tuning', 'bpm', 'beats', 'stock', 'load', 'degree', 'alteration', 'quality', 'modifier', 'background', 'view'];
 
 /**
  * The choices behind each dropdown on this device, in list order. App
@@ -185,6 +185,7 @@ export function dropdownChoices(env, state) {
     instrument: INSTRUMENTS,
     quantize: QUANTIZE.map((q) => q.division),
     playOnSelect: PLAY_ON_SELECT.map((p) => p.id),
+    playOnBeat: PLAY_ON_SELECT.map((p) => p.id),
     scale: SCALES,
     key: NOTE_NAMES.map((_, i) => i),
     tuning: TUNINGS,
@@ -308,20 +309,25 @@ function progressionItems(state) {
       ...transport,
     },
     { id: 'stop', label: 'Stop', icon: 'stop', disabled: !player.started, ...transport },
-    // what's played as a chord is selected or landed on
-    {
-      id: 'playOnSelect',
-      label: `Play on Select: ${PLAY_ON_SELECT.find((p) => p.id === state.playOnSelect).name}`,
+    // what's played as a chord is selected or a measure starts (its id the old Play on Select's, so the saved choice carries on), and on each beat
+    ...[
+      { id: 'playOnSelect', name: 'Play on Measure', title: 'Plays a chord (or just its root) when you click or trigger it in the queue, and at the start of each measure as the progression plays' },
+      { id: 'playOnBeat', name: 'Play on Beat', title: 'Plays the current chord (or just its root) on every beat as the progression plays' },
+    ].map(({ id, name, title }) => ({
+      id,
+      label: `${name}: ${PLAY_ON_SELECT.find((p) => p.id === state[id]).name}`,
+      row: 'playOn',
+      small: true,
       dropdown: dropdown(
         state,
-        'playOnSelect',
+        id,
         PLAY_ON_SELECT.map((p) => p.name),
-        PLAY_ON_SELECT.findIndex((p) => p.id === state.playOnSelect),
+        PLAY_ON_SELECT.findIndex((p) => p.id === state[id]),
         undefined,
         PLAY_ON_SELECT.length,
       ),
-      title: 'Plays a chord (or just its root) when you click or trigger it in the queue, and as the progression lands on it',
-    },
+      title,
+    })),
     {
       id: 'bpm',
       label: `Beats per Minute: ${state.bpm}`,
@@ -607,6 +613,22 @@ function accessibilityItems(state) {
   ];
 }
 
+/** Controls → Orbit, first: a drag and the right stick turn the view where you stand (User) or orbit the point looked at (Object). */
+function orbitItem(state) {
+  const inXRView = XR_VIEWS.includes(state.view);
+  return {
+    id: 'orbit',
+    label: `Orbit: ${state.orbit === 'object' ? 'Object' : 'User'}`,
+    icon: state.orbit === 'object' ? 'orbitObject' : 'orbitUser',
+    disabled: inXRView,
+    title: inXRView
+      ? 'Not in XR'
+      : state.orbit === 'object'
+        ? 'A drag and the right stick orbit round the point you look at'
+        : 'A drag and the right stick turn the view where you stand',
+  };
+}
+
 /**
  * The Controls section's settings, before its guide: a gamepad's gyro turns and tilts the view
  * beside the right stick, windowed (gyro.js, Gamepad.jsx; as physics-sandbox-threejs's).
@@ -619,33 +641,35 @@ function gyroItems(state, env) {
   return [
     {
       id: 'gyroTurning',
-      label: `Gyro Turning: ${gyro.name ? (state.gyroTurning ? 'On' : 'Off') : 'No Gyro Found'}`,
-      icon: state.gyroTurning && gyro.name ? 'gyroOn' : 'gyroOff',
-      disabled: !gyro.name || inXRView,
+      label: `Gyro Turning: ${state.gyroTurning ? 'On' : 'Off'}`,
+      icon: state.gyroTurning ? 'gyroOn' : 'gyroOff',
+      disabled: !gyro.supported || inXRView, // (on first, then Gyro Controller and Gyro Sensitivity)
       title: inXRView
         ? 'Not in XR: the headset turns you there'
         : gyro.name
           ? 'Turning the controller turns the view (left / right) and tilts it (up / down), as well as the right stick: the reticle aims with it'
           : gyro.supported
-            ? 'No gyro found in a gamepad: Find Gyro Controller picks one (a PlayStation, PS4-style or Switch Pro controller; not one in Xbox mode)'
+            ? state.gyroTurning ? 'No gyro found yet: Gyro Controller picks one (a PlayStation, PS4-style or Switch Pro controller; not one in Xbox mode)' : 'Turn on, then Gyro Controller picks the gamepad (a PlayStation, PS4-style or Switch Pro controller; not one in Xbox mode)'
             : noWebHID,
+    },
+    {
+      id: 'findGyro',
+      label: gyro.name ? `Gyro Controller: ${gyro.name}` : gyro.status ? `Gyro Controller: ${gyro.status}` : 'Gyro Controller',
+      icon: 'gyroOn',
+      disabled: !gyro.supported || !state.gyroTurning || inXRView,
+      title: !state.gyroTurning && gyro.supported
+        ? 'Turn Gyro Turning on first'
+        : gyro.supported
+          ? "Browsers don't pass a gamepad's gyro on: click here and pick the controller (PlayStation 4 or 5, Switch Pro) to read it directly. Once picked, it's found again by itself"
+          : noWebHID,
     },
     {
       id: 'gyroSensitivity',
       label: `Gyro Sensitivity: ${percent(state.gyroSensitivity ?? GYRO_SENSITIVITY.default)}`,
       icon: 'gyroOn',
       slider: { ...GYRO_SENSITIVITY, value: state.gyroSensitivity ?? GYRO_SENSITIVITY.default },
-      disabled: !gyro.name || inXRView,
-      title: gyro.name ? 'How far the view turns for a turn of the controller (100%: as far)' : 'No gyro found in a gamepad',
-    },
-    {
-      id: 'findGyro',
-      label: gyro.name ? `Gyro Controller: ${gyro.name}` : gyro.status ? `Find Gyro Controller: ${gyro.status}` : 'Find Gyro Controller',
-      icon: 'gyroOn',
-      disabled: !gyro.supported || inXRView,
-      title: gyro.supported
-        ? "Browsers don't pass a gamepad's gyro on: click here and pick the controller (PlayStation 4 or 5, Switch Pro) to read it directly. Once picked, it's found again by itself"
-        : noWebHID,
+      disabled: !gyro.name || !state.gyroTurning || inXRView,
+      title: !state.gyroTurning ? 'Turn Gyro Turning on first' : gyro.name ? 'How far the view turns for a turn of the controller (100%: as far)' : 'No gyro found in a gamepad',
     },
   ];
 }
@@ -727,7 +751,7 @@ const SECTIONS = [
     id: 'controls',
     label: 'Controls',
     icon: 'controls',
-    items: (state, env) => [...gyroItems(state, env), { id: 'guide:controls', guide: controlsGuide(env.input ?? 'mk', CONTROLS) }],
+    items: (state, env) => [orbitItem(state), ...gyroItems(state, env), { id: 'guide:controls', guide: controlsGuide(env.input ?? 'mk', CONTROLS) }],
   },
   { id: 'display', label: 'Display', icon: 'display', items: displayItems },
   { id: 'accessibility', label: 'Accessibility', icon: 'accessibility', items: accessibilityItems },
@@ -781,6 +805,7 @@ const SAMPLE_STATE = {
   tuning: TUNINGS[0],
   quantize: 0,
   playOnSelect: 'off',
+  playOnBeat: 'off',
   velocity: false,
   noteTouch: NOTE_TOUCH_DEFAULT,
   key: 0,
@@ -797,6 +822,7 @@ const SAMPLE_STATE = {
   xrResolutionActive: null,
   stereoDepth: STEREO_DEPTH.default,
   stereoConvergence: STEREO_CONVERGENCE.default,
+  orbit: 'user',
   gyroTurning: false,
   gyroSensitivity: GYRO_SENSITIVITY.default,
 };
@@ -825,7 +851,7 @@ export function possibleLabels(env) {
     ...BACKGROUNDS.map((background) => ({ background })),
     ...VIEWS.map((view) => ({ view })),
     ...QUANTIZE.map((q) => ({ quantize: q.division })),
-    ...PLAY_ON_SELECT.map((p) => ({ playOnSelect: p.id })),
+    ...PLAY_ON_SELECT.map((p) => ({ playOnSelect: p.id, playOnBeat: p.id })),
     { velocity: true },
     { noteTouch: { chord: false, scale: false, off: true } },
     { controllerGuide: true },
@@ -893,7 +919,7 @@ export function possibleLabels(env) {
         }
   for (const name of Object.values(INPUT_NAMES)) labels.add(`Controls: ${name}`);
   // the gyro's, whatever's connected (indented in Controls)
-  for (const text of ['Gyro Turning: No Gyro Found', `Gyro Sensitivity: ${percent(GYRO_SENSITIVITY.max)}`, 'Find Gyro Controller: No Gyro in It', 'Gyro Controller: PS4-Style Controller'])
+  for (const text of ['Gyro Turning: No Gyro Found', `Gyro Sensitivity: ${percent(GYRO_SENSITIVITY.max)}`, 'Gyro Controller: No Gyro in It', 'Gyro Controller: PS4-Style Controller'])
     rows.set(text, { row: [{ text, span: 1, icon: true, trailing: false, slider: text.startsWith('Gyro Sensitivity') }], small: false, compact: false, group: false, indent: 1 });
   return [...labels, ...rows.values()];
 }

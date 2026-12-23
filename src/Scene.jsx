@@ -703,10 +703,10 @@ export default function Scene({
         <CardboardRig split={state.stereo} />
       ) : (
         <IfInSessionMode deny={['immersive-vr', 'immersive-ar']}>
-          {/* (its own orbit off: a drag turns the view in place instead, MouseLook) */}
-          <OrbitControls makeDefault target={ORBIT_TARGET} enableDamping enableRotate={false} minDistance={0.3} maxDistance={8} />
+          {/* Controls → Orbit: User, its own orbit off, a drag turns the view in place instead (MouseLook); Object, it orbits the point looked at */}
+          <OrbitControls makeDefault target={ORBIT_TARGET} enableDamping enableRotate={state.orbit === 'object'} minDistance={0.3} maxDistance={8} />
           <SmoothDolly />
-          <MouseLook />
+          {state.orbit !== 'object' && <MouseLook />}
         </IfInSessionMode>
       )}
     </>

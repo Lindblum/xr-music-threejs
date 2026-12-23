@@ -21,6 +21,7 @@ import arrowDown from 'lineicons/assets/svgs/regular/arrow-downward.svg?raw';
 import floppyDisk from 'lineicons/assets/svgs/regular/floppy-disk-1.svg?raw';
 import folder from 'lineicons/assets/svgs/regular/folder-1.svg?raw';
 import gamepad from 'lineicons/assets/svgs/regular/game-pad-modern-1.svg?raw';
+import { orbitObject, orbitUser } from './orbitIcons.js';
 
 // Lineicons ship with a fixed fill; recolour to follow the surrounding text
 // and size to the font.
@@ -225,6 +226,8 @@ const gyroOn = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="no
 const gyroOff = gyroOn.replace('</svg>', '<path d="M3.5 3.5 20.5 20.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>');
 
 const ICONS = {
+  orbitUser, // Controls → Orbit: User
+  orbitObject, // Controls → Orbit: Object
   instrument: recolour(music),
   sample,
   record,

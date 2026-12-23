@@ -23,7 +23,8 @@ export const DEFAULT_SETTINGS = {
   background: 'skybox', // see BACKGROUNDS
   velocity: false, // notes as loud as they're struck hard
   noteTouch: { chord: true, scale: true, off: false }, // which notes sound at a touch (no trigger or click) and show bright: the chord's, the scale's, the rest
-  playOnSelect: 'off', // what's played when a chord in the queue is selected or landed on: 'off' | 'root' | 'chord'
+  playOnSelect: 'off', // Play on Measure: what's played when a chord in the queue is selected, and as each measure starts: 'off' | 'root' | 'chord'
+  playOnBeat: 'off', // Play on Beat: what's played on each beat as the progression plays: 'off' | 'root' | 'chord'
   bpm: 100,
   beatsPerMeasure: 4,
   progression: [], // chords: { root, type, modifier }, see music.js
@@ -35,6 +36,7 @@ export const DEFAULT_SETTINGS = {
   xrResolution: XR_RESOLUTION.default, // Display: the headset's framebuffer scale
   stereoDepth: STEREO_DEPTH.default, // ...3D Depth: the 3D: SBS eyes' separation, a share of 64 mm
   stereoConvergence: STEREO_CONVERGENCE.default, // ...3D Convergence: the 3D: SBS screen's distance, metres
+  orbit: 'user', // Controls → Orbit: 'user' (a drag and the right stick turn the view where you stand) or 'object' (they orbit the point looked at)
   gyroTurning: false, // Controls: a gamepad's gyro turns the view (see gyro.js)
   gyroSensitivity: GYRO_SENSITIVITY.default, // ...how far, for a turn of the pad
 };
@@ -87,6 +89,7 @@ export function loadSettings() {
     // (once a plain on / off: on was the whole chord)
     playOnSelect:
       saved.playOnSelect === true ? 'chord' : pick(PLAY_ON_SELECT.some((p) => p.id === saved.playOnSelect), saved.playOnSelect, d.playOnSelect),
+    playOnBeat: pick(PLAY_ON_SELECT.some((p) => p.id === saved.playOnBeat), saved.playOnBeat, d.playOnBeat),
     bpm: pick(BPMS.includes(saved.bpm), saved.bpm, d.bpm),
     beatsPerMeasure: pick(BEATS_PER_MEASURE.includes(saved.beats), saved.beats, d.beatsPerMeasure),
     progression: Array.isArray(saved.progression) ? saved.progression.map(unpackChord).filter(isChord) : d.progression,
@@ -98,6 +101,7 @@ export function loadSettings() {
     xrResolution: onScale(saved.xrResolution, XR_RESOLUTION) ?? d.xrResolution,
     stereoDepth: onScale(saved.stereoDepth, STEREO_DEPTH) ?? d.stereoDepth,
     stereoConvergence: onScale(saved.stereoConvergence, STEREO_CONVERGENCE) ?? d.stereoConvergence,
+    orbit: saved.orbit === 'object' ? 'object' : 'user',
     gyroTurning: saved.gyroTurning === true,
     gyroSensitivity: onScale(saved.gyroSensitivity, GYRO_SENSITIVITY) ?? d.gyroSensitivity,
   };
@@ -116,6 +120,7 @@ export function saveSettings(s) {
     effectAmounts: Object.fromEntries(EFFECTS.map((e) => [e.id, Math.round((s.effectAmounts[e.id] ?? e.amount) * 100) / 100])),
     background: s.background,
     playOnSelect: s.playOnSelect,
+    playOnBeat: s.playOnBeat,
     velocity: s.velocity,
     noteTouch: s.noteTouch,
     bpm: s.bpm,
@@ -129,6 +134,7 @@ export function saveSettings(s) {
     xrResolution: s.xrResolution,
     stereoDepth: s.stereoDepth,
     stereoConvergence: s.stereoConvergence,
+    orbit: s.orbit,
     gyroTurning: s.gyroTurning,
     gyroSensitivity: s.gyroSensitivity,
   });

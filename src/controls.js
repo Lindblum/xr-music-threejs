@@ -13,7 +13,7 @@ export const xrTexts = (hand) => ({
 export const CONTROLS = {
   mk: {
     mouse: {
-      left: 'Click a note: play it\nDrag across notes: strum\nDrag elsewhere: look round (turn in place)',
+      left: 'Click a note: play it\nDrag across notes: strum\nDrag elsewhere: look round (Orbit: Object: orbit)',
       middle: 'Drag: zoom',
       wheel: 'Zoom',
       right: 'Drag: pan',
@@ -39,7 +39,7 @@ export const CONTROLS = {
   pad: {
     L: 'Move (level, the way you face)\nOptions: step',
     L3: 'Twice as fast (till the stick’s let go)',
-    R: 'Look round (the reticle touching a bright note plays it)',
+    R: 'Look round, or orbit (Controls → Orbit; the reticle touching a bright note plays it)',
     A: 'Play the note aimed at (held: strum across); choose the chord aimed at\nOptions: press',
     RT: 'Play, as hard as it’s pulled',
     B: 'Stop\nOptions: back a level / out',

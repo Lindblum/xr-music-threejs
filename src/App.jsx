@@ -46,7 +46,7 @@ import {
 import { setVibration } from './Touch.jsx';
 import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
 import { gyroName, gyroSupported, requestGyro, restoreGyro, subscribeGyro } from './gyro.js';
-import { gyroUse } from './Gamepad.jsx';
+import { gyroUse, orbitUse } from './Gamepad.jsx';
 
 // View Mode: Normal and 3D: SBS (Half, for 3D TVs and projectors; Full, for
 // phone viewers like Cardboard) are windowed; Display → 3D Depth and 3D
@@ -98,7 +98,7 @@ function isPhone() {
   return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && canUseCardboard();
 }
 
-/** Play on Select: a chord strummed, or just its root, or nothing (`mode` 'chord' | 'root' | 'off'). */
+/** Play on Measure / Beat: a chord strummed, or just its root, or nothing (`mode` 'chord' | 'root' | 'off'). */
 function playSelected(chord, mode, instrument) {
   if (!chord || mode === 'off') return;
   const notes = chordNotes(chord);
@@ -120,7 +120,8 @@ function useMusicState() {
   const [effects, setEffects] = useState(saved.effects); // the FilterFrame's effects switched in: id -> true (see EFFECTS)
   const [velocity, setVelocity] = useState(saved.velocity); // notes as loud as they're struck hard
   const [noteTouch, setNoteTouch] = useState(saved.noteTouch); // which notes sound at a touch and show bright: { chord, scale, off }
-  const [playOnSelect, setPlayOnSelect] = useState(saved.playOnSelect); // played on selecting a chord: 'off' | 'root' | 'chord'
+  const [playOnSelect, setPlayOnSelect] = useState(saved.playOnSelect); // Play on Measure: played on selecting a chord, and as each measure starts: 'off' | 'root' | 'chord'
+  const [playOnBeat, setPlayOnBeat] = useState(saved.playOnBeat); // Play on Beat: played on each beat
   const [background, setBackground] = useState(saved.background); // 'solid' | 'skybox' | 'passthrough'
   const [volume, setVolumeLevel] = useState(saved.volume); // Accessibility: the interface's sounds (the menu tick)
   const [textSize, setTextSize] = useState(saved.textSize); // ...the panels' text and icons, a multiplier
@@ -150,6 +151,7 @@ function useMusicState() {
   const [xrResolution, setXrResolution] = useState(saved.xrResolution); // Display: the headset's framebuffer scale
   const [stereoDepth, setStereoDepth] = useState(saved.stereoDepth); // ...3D Depth (3D: SBS)
   const [stereoConvergence, setStereoConvergence] = useState(saved.stereoConvergence); // ...3D Convergence, metres
+  const [orbit, setOrbit] = useState(saved.orbit); // Controls → Orbit: 'user' | 'object' (Scene.jsx, Gamepad.jsx)
   const [gyroTurning, setGyroTurning] = useState(saved.gyroTurning); // Controls: a gamepad's gyro turns the view (see gyro.js)
   const [gyroSensitivity, setGyroSensitivity] = useState(saved.gyroSensitivity); // ...how far
   const [menuOpen, setMenuOpen] = useState(true); // shared by the windowed and XR panels
@@ -172,9 +174,9 @@ function useMusicState() {
   // the FilterFrame's sliders, effect id -> 0..1: they move every frame while dragged, so they're no state (see SideFrames.jsx)
   const effectAmounts = useRef(saved.effectAmounts);
   const latest = useRef(null); // the settings as they are now, for saving the sliders with
-  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, gyroTurning, gyroSensitivity };
+  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, orbit, gyroTurning, gyroSensitivity };
   const save = useCallback(() => saveSettings({ ...latest.current, effectAmounts: effectAmounts.current }), []);
-  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, gyroTurning, gyroSensitivity]);
+  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, orbit, gyroTurning, gyroSensitivity]);
   // a slider moved: heard at once, and saved once it's been still a moment
   const saveTimer = useRef(null);
   const slideEffect = useCallback(
@@ -205,6 +207,7 @@ function useMusicState() {
       /** Music → Chord / Scale / Off-scale Notes: `key` 'chord' | 'scale' | 'off' sounding at a touch, or not. */
       toggleNoteTouch: (key) => setNoteTouch((t) => ({ ...t, [key]: !t[key] })),
       toggleControllerGuide: () => setControllerGuide((v) => !v),
+      toggleOrbit: () => setOrbit((v) => (v === 'object' ? 'user' : 'object')),
       toggleGyroTurning: () => setGyroTurning((v) => !v),
       /** Accessibility's sliders: Volume, Text Size and Vibration (see menu.js), each kept on its steps. */
       commitTextSize,
@@ -233,6 +236,7 @@ function useMusicState() {
           instrument: setInstrument,
           quantize: setQuantize,
           playOnSelect: setPlayOnSelect,
+          playOnBeat: setPlayOnBeat,
           scale: setScale,
           key: setKey,
           tuning: setTuning,
@@ -332,6 +336,7 @@ function useMusicState() {
     velocity,
     noteTouch,
     playOnSelect,
+    playOnBeat,
     background,
     menuOpen,
     sections,
@@ -351,6 +356,7 @@ function useMusicState() {
     xrResolution,
     stereoDepth,
     stereoConvergence,
+    orbit,
     gyroTurning,
     gyroSensitivity,
   };
@@ -509,12 +515,14 @@ export default function App() {
   useEffect(() => {
     setVibration(state.vibration);
   }, [state.vibration]);
-  // with Play on Select, the progression plays each chord (or its root) as it lands on it, at the top of its measure
+  // as the progression plays: Play on Measure's chord (or root) at the top of each measure, Play on Beat's
+  // on every beat (on a measure's first, Play on Measure's instead, unless it's Off)
   const strum = useRef({});
-  strum.current = { chord: currentChord, instrument: state.instrument, mode: state.playOnSelect };
+  strum.current = { chord: currentChord, instrument: state.instrument, measure: state.playOnSelect, beat: state.playOnBeat };
   useEffect(() => {
-    const { chord, instrument, mode } = strum.current;
-    if (player.playing && player.beat === 0) playSelected(chord, mode, instrument);
+    const { chord, instrument, measure, beat } = strum.current;
+    if (!player.playing) return;
+    playSelected(chord, player.beat === 0 && measure !== 'off' ? measure : beat, instrument);
   }, [player.playing, player.measure, player.beat]);
   useAudioUnlock();
   const sample = useInstrument(state.instrument);
@@ -619,13 +627,14 @@ export default function App() {
   // motion-sensor view, or in an AR session's DOM overlay (without one, the panel in the scene it is)
   const screenMenu = view === 'phoneAR' && (!sessionActive || store.getState().session?.domOverlayState != null);
   const [error, setError] = useState(null);
-  // Controls → Gyro Turning: the pad picked before is found again by itself; Find Gyro Controller picks one (gyro.js)
+  // Controls → Gyro Turning: the pad picked before is found again by itself; Gyro Controller picks one (gyro.js)
   const gyro = useSyncExternalStore(subscribeGyro, gyroName);
   const [gyroStatus, setGyroStatus] = useState(null);
   useEffect(() => {
     restoreGyro();
   }, []);
   gyroUse.on = state.gyroTurning && Boolean(gyro) && !inXR; // (the gamepad's frame reads it: Gamepad.jsx)
+  orbitUse.on = state.orbit === 'object'; // Controls → Orbit (the right stick reads it: Gamepad.jsx)
   gyroUse.sensitivity = state.gyroSensitivity;
 
   // into an XR view, straight from the tap
@@ -733,6 +742,7 @@ export default function App() {
     else if (id === 'velocity') actions.toggleVelocity();
     else if (NOTE_TOUCH.some((t) => t.id === id)) actions.toggleNoteTouch(NOTE_TOUCH.find((t) => t.id === id).key);
     else if (id === 'controllerGuide') actions.toggleControllerGuide();
+    else if (id === 'orbit') actions.toggleOrbit();
     else if (id === 'gyroTurning') actions.toggleGyroTurning();
     else if (id === 'findGyro') {
       // (the browser's device chooser: it needs a click, so a gamepad's press may be refused)

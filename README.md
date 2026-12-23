@@ -43,7 +43,7 @@ A gamepad works windowed (in XR the controllers do):
 | D-pad | ↑ ↓ rise / sink, ← → instrument | Step, ← → a slider |
 | Start | Options | Close Options |
 
-With a PlayStation or Switch Pro pad in Chrome or Edge, Options → Controls → Find Gyro Controller and Gyro Turning let you aim by turning the pad.
+With a PlayStation or Switch Pro pad in Chrome or Edge, Options → Controls → Gyro Controller and Gyro Turning let you aim by turning the pad.
 
 ## Develop
 

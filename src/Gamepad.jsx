@@ -51,6 +51,8 @@ const EDGES = ['A', 'B', 'X', 'LB', 'RB', 'L3', 'start', 'left', 'right']; // th
 
 /** Controls → Gyro Turning, as App.jsx last drew it: { on (and a gyro found, windowed), sensitivity }. */
 export const gyroUse = { on: false, sensitivity: 1 };
+/** Controls → Orbit: Object (`on`: the right stick orbits the point looked at), else User (it looks round where you stand). */
+export const orbitUse = { on: false };
 
 /**
  * Whether the options panel has the controls' focus, and where: { active, id (the control lit), parent
@@ -161,6 +163,23 @@ export function look(camera, controls, yaw, pitch) {
     _offset.applyQuaternion(_q.setFromAxisAngle(_right, angle - turned));
   }
   controls.target.copy(camera.position).add(_offset);
+}
+
+/**
+ * Controls → Orbit: Object: the camera circled round the point looked at (`controls.target`), `yaw` radians
+ * (+: the view turns left, as `look`'s), `pitch` (+: it looks up, the camera going under), kept short of
+ * straight over or under it.
+ */
+export function orbitTarget(camera, controls, yaw, pitch) {
+  _offset.subVectors(camera.position, controls.target);
+  if (yaw) _offset.applyQuaternion(_q.setFromAxisAngle(_up, yaw));
+  if (pitch) {
+    const angle = _offset.angleTo(_up); // (the camera's, from straight above the point)
+    const turned = THREE.MathUtils.clamp(angle + pitch, PITCH_LIMIT, Math.PI - PITCH_LIMIT);
+    levelAxes(camera);
+    _offset.applyQuaternion(_q.setFromAxisAngle(_right, turned - angle));
+  }
+  camera.position.copy(controls.target).add(_offset);
 }
 
 /** Where control `id` is in `rows` (focusRows'): { r, c }, or null. */
@@ -432,7 +451,8 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
           .multiplyScalar(MOVE_SPEED * (sprint.current ? SPRINT : 1) * dt);
         camera.position.add(_move);
         controls.target.add(_move);
-        look(camera, controls, -pad.rs.x * LOOK_RATE * dt, -pad.rs.y * LOOK_RATE * dt);
+        if (orbitUse.on) orbitTarget(camera, controls, -pad.rs.x * LOOK_RATE * dt, -pad.rs.y * LOOK_RATE * dt);
+        else look(camera, controls, -pad.rs.x * LOOK_RATE * dt, -pad.rs.y * LOOK_RATE * dt);
         controls.update();
       }
     }

@@ -29,9 +29,9 @@ import { playClick } from './audio.js';
 // A third tap soon after docks every panel that isn't docked (free in the
 // room, or held) on that controller, flying there from where it is.
 //
-// There are two panels, the menu and the View panel (see XRMenuPanel.jsx),
-// and each docks, is taken and is let go on its own. Docked on one
-// controller, they stand stacked, the menu above the View panel.
+// There are three panels, the menu, the Performance panel and the View panel (see
+// XRMenuPanel.jsx), and each docks, is taken and is let go on its own. Docked on one
+// controller, they stand stacked, the menu above Performance, and that above the View panel.
 //
 // While a grip holds the panel, a pick or a frame (in that hand alone), its
 // thumbstick pushes it away along the controller's ray (up) or reels it in

@@ -1,3 +1,4 @@
+import Well from './Well.jsx';
 import { Fragment, createContext, memo, useContext, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { MENU_TOGGLE, menuBlocks, rowSpans, splitLabel } from './menu.js';
@@ -347,6 +348,7 @@ function MenuOptions({ dropdown, onSelect, optionDrag }) {
 /** One row of buttons: a single button, or several in equal columns (see menuBlocks). */
 function MenuRow({ row, onSelect, onSlide, onName, queue, optionDrag }) {
   // Options → Controls: a drawing of what the input last touched does (controlsGuide.js)
+  if (row[0].well) return <Well rows={row[0].well} links={row[0].links} />;
   if (row[0].guide) return <div className="controls-guide" dangerouslySetInnerHTML={{ __html: row[0].guide.svg }} />;
   const open = row.find((item) => item.dropdown?.open);
   const buttons = row.map((item) => <MenuButton key={item.id} item={item} onSelect={onSelect} onSlide={onSlide} onName={onName} queue={queue} />);
@@ -523,38 +525,36 @@ export function ViewPanel({ icon, label, onClick, xr = false }) {
 const HUD_MIN = { width: 220, height: 120 }; // px: the smallest the panel can be dragged to
 const HUD_MARGIN = 12; // px kept clear between the panel and the window's right and bottom edges
 const XR_MAX = { width: 1400, height: 1500 }; // px: the largest a panel can be dragged to (about a metre)
-const XR_SIZE_KEY = 'xr-music-panel-size'; // a panel's size, kept on this device
+const XR_SIZE_KEY = 'xr-music-panel-size'; // the XR options panel's size, kept on this device
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
 
-function loadXrSize() {
+function loadSize(key) {
   try {
-    const s = JSON.parse(localStorage.getItem(XR_SIZE_KEY));
+    const s = key && JSON.parse(localStorage.getItem(key));
     return Number.isFinite(s?.width) && Number.isFinite(s?.height) ? s : null;
   } catch {
     return null;
   }
 }
-function saveXrSize(size) {
+function saveSize(key, size) {
+  if (!key) return;
   try {
-    if (size) localStorage.setItem(XR_SIZE_KEY, JSON.stringify(size));
-    else localStorage.removeItem(XR_SIZE_KEY);
+    if (size) localStorage.setItem(key, JSON.stringify(size));
+    else localStorage.removeItem(key);
   } catch {
     // (storage blocked: it's forgotten)
   }
 }
 
 /**
- * The options panel: draws the shared menu model, on the page or (`xr`) on a
- * panel in the scene. Its corner grip resizes it (double-click fits it to
- * its buttons again); the size holds while it's closed and opened again, and
- * a panel's is kept on this device.
+ * Panel `panel`'s (a ref) size, dragged to by its corner grip, on the page or (`xr`) in the scene; kept on this
+ * device under `key`, if any: { size, setSize, startResize }.
  */
-export function Hud({ menu, notes = [], xr = false }) {
-  const panel = useRef(null);
-  const [size, setSizeState] = useState(xr ? loadXrSize : null); // { width, height } in px, or null to fit the buttons
+function usePanelResize(panel, xr, key) {
+  const [size, setSizeState] = useState(() => loadSize(key)); // { width, height } in px, or null to fit the buttons
   const setSize = (next) => {
     setSizeState(next);
-    if (xr) saveXrSize(next);
+    saveSize(key, next);
   };
   const startResize = (e) => {
     e.preventDefault();
@@ -579,6 +579,47 @@ export function Hud({ menu, notes = [], xr = false }) {
     grip.addEventListener('pointerup', onUp);
     grip.addEventListener('pointercancel', onUp);
   };
+  return { size, setSize, startResize };
+}
+
+/**
+ * The Performance panel (perf.js, usePerformance.js): `panel`, the menu template's; `onSelect(id)`: its button's.
+ * It never takes the keys' focus. Beneath the View panel on the page, a panel of its own in XR (`xr`).
+ */
+export function PerformancePanel({ panel, onSelect, xr = false }) {
+  const element = useRef(null);
+  const { size, setSize, startResize } = usePanelResize(element, xr, xr ? 'xr-music.performance-size-xr' : 'xr-music.performance-size');
+  const { toggle, open } = panel;
+  const style = open && size ? { width: size.width, maxHeight: size.height } : undefined; // (never taller than its rows)
+  return (
+    <aside className={`hud${open ? '' : ' collapsed'}${xr ? ' xr' : ''}`} data-panel="performance" ref={element} style={style} onMouseDown={(e) => e.preventDefault()}>
+      <header>
+        <button className="collapse" onClick={() => onSelect(toggle.id)} aria-label={toggle.label} aria-expanded={open} title={toggle.label} data-menu-id={toggle.id}>
+          <Icon name="performance" />
+        </button>
+        {open && <h1>{panel.title}</h1>}
+      </header>
+      {open && (
+        <div className="hud-body">
+          {panel.items.map((item) => (
+            <Well key={item.id} rows={item.well} />
+          ))}
+        </div>
+      )}
+      {open && <div className="hud-resize" onPointerDown={startResize} onDoubleClick={() => setSize(null)} title="Drag to resize (double-click: reset)" />}
+    </aside>
+  );
+}
+
+/**
+ * The options panel: draws the shared menu model, on the page or (`xr`) on a
+ * panel in the scene. Its corner grip resizes it (double-click fits it to
+ * its buttons again); the size holds while it's closed and opened again, and
+ * a panel's is kept on this device.
+ */
+export function Hud({ menu, notes = [], xr = false }) {
+  const panel = useRef(null);
+  const { size, setSize, startResize } = usePanelResize(panel, xr, xr ? XR_SIZE_KEY : null);
   // the gear, top left, opens and closes the panel; closed, the panel holds just the gear
   const gear = (
     <button

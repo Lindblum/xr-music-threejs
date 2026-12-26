@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MENU_TOGGLE, focusRows, snapToStep } from './menu.js';
 import { sameChord } from './music.js';
+import { PERFORMANCE_TOGGLE } from './perf.js';
 import { playTick } from './sound.js';
 import { takeGyro } from './gyro.js';
 import { getLastInput } from './controlsGuide.js';
@@ -230,6 +231,7 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
   useEffect(() => {
     if (!enabled) return;
     const onDown = (e) => {
+      if (e.target instanceof Element && e.target.closest('[data-panel="performance"]')) return; // (it never takes the focus, nor from Options)
       const stack = e.target instanceof Element && e.target.closest('.hud-stack');
       if (!stack) {
         if (padMenu.active) unfocus();
@@ -238,7 +240,7 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
       const id = e.target.closest('[data-menu-id]')?.dataset.menuId ?? null;
       const rows = focusRows(latest.current.menu);
       const at = find(rows, id);
-      Object.assign(padMenu, { active: true, id, parent: null, clicked: true, frac: at ? (at.c + 0.5) / rows[at.r].length : 0 });
+      Object.assign(padMenu, { active: true, id, parent: null, clicked: true, frac: at ? rows[at.r][at.c].x : 0 });
       light(null); // (lit at the pad's next step)
     };
     document.addEventListener('pointerdown', onDown, true);
@@ -341,12 +343,13 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
     } else if (padMenu.active) {
       // stepping through Options, as laid out
       release();
-      const rows = focusRows(menu);
+      const rows = [...focusRows(menu), [{ id: PERFORMANCE_TOGGLE, parent: null, x: 0 }]]; // (the Performance panel's button, beneath: the pad's way to it)
       let at = find(rows, padMenu.id) ?? find(rows, padMenu.parent) ?? { r: 0, c: 0 }; // (gone, a choice picked: its dropdown)
       const dy = step('y', (pad.down ? 1 : pad.up ? -1 : 0) || (pad.ls.y > MENU_TILT ? 1 : pad.ls.y < -MENU_TILT ? -1 : 0));
       if (dy) {
         const r = (at.r + dy + rows.length) % rows.length; // (round from the bottom to the top, and back)
-        at = { r, c: Math.min(rows[r].length - 1, Math.floor(padMenu.frac * rows[r].length)) };
+        const off = (c) => Math.abs(rows[r][c].x - padMenu.frac);
+        at = { r, c: rows[r].reduce((best, _, c) => (off(c) < off(best) - 1e-6 ? c : best), 0) }; // (the nearest across: the column's kept)
         playTick();
       }
       let item = rows[at.r][at.c];
@@ -363,7 +366,7 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
         if (c !== at.c) {
           at = { r: at.r, c };
           item = rows[at.r][c];
-          padMenu.frac = (c + 0.5) / rows[at.r].length;
+          padMenu.frac = item.x;
           playTick();
         }
       }

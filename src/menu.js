@@ -5,6 +5,7 @@
 // chevron on its right), or is a slider. Buttons can share a row, and a run of them can sit
 // in a framed group (see menuBlocks).
 
+import { ABOUT_LINKS, LINK_PREFIX, aboutRows } from './about.js';
 import { INSTRUMENTS, isSynth } from './audio.js';
 import {
   ALTERATIONS,
@@ -57,7 +58,7 @@ const VIEW_LABELS = {
   phoneAR: 'XR: Phone AR',
   phoneViewer: 'XR: Phone Viewer',
 };
-const VIEW_ICONS = {
+export const VIEW_ICONS = {
   normal: 'monitor',
   sbs: 'monitorSbs',
   sbsFull: 'monitorSbsFull',
@@ -755,6 +756,8 @@ const SECTIONS = [
   },
   { id: 'display', label: 'Display', icon: 'display', items: displayItems },
   { id: 'accessibility', label: 'Accessibility', icon: 'accessibility', items: accessibilityItems },
+  // About: read-only rows in a well (its text can be selected, to copy the version)
+  { id: 'about', label: 'About', icon: 'about', items: (state, env) => [{ id: 'about:well', well: aboutRows(MENU_TITLE), links: env.inXR ? undefined : ABOUT_LINKS }] },
 ];
 
 /** Sections within another (section id -> the one it's in): opening one leaves its own open. */
@@ -899,7 +902,7 @@ export function possibleLabels(env) {
   for (const v of variants)
     for (const block of menuBlocks(menuItems({ ...base, ...v, sections: ALL_OPEN }, env)))
         for (const row of block.rows) {
-          if (row[0].guide) continue; // (Controls' drawing: as wide as the panel is)
+          if (row[0].guide || row[0].well) continue; // (Controls' drawing: as wide as the panel is)
           if (row[0].row == null && !block.indent) {
             labels.add(row[0].sizeLabel ?? row[0].label);
             continue;
@@ -929,23 +932,24 @@ export function possibleLabels(env) {
  * bottom, each the controls side by side in it, left to right: the gear first, then (open) every
  * button, slider and dropdown choice that can be pressed (not disabled, not text to read, not the
  * name field, which wants a keyboard). An open dropdown's choices come in its rows of `columns`.
- * Each: { id, parent (the dropdown or section it's in: B goes back up to it), slider? }.
+ * Each: { id, parent (the dropdown or section it's in: B goes back up to it), x (its middle across the row, 0–1), slider? }.
  */
 export function focusRows(menu) {
-  const rows = [[{ id: MENU_TOGGLE, parent: null }]];
+  const rows = [[{ id: MENU_TOGGLE, parent: null, x: 0 }]];
   if (!menu.open) return rows;
   const headers = []; // the section headers last met, by depth
   const parentOf = (item) => ((item.indent ?? 0) > 0 ? (headers[item.indent - 1] ?? null) : null);
   for (const block of menuBlocks(menu.items))
     for (const row of block.rows) {
       for (const item of row) if (item.section) headers[item.indent ?? 0] = item.id;
-      const live = row.filter((i) => !i.disabled && !i.info && !i.input && !i.guide).map((i) => ({ id: i.id, parent: parentOf(i), slider: i.slider }));
+      const live = row.map((i, c) => ({ i, x: (c + 0.5) / row.length })).filter(({ i }) => !i.disabled && !i.info && !i.input && !i.guide && !i.well).map(({ i, x }) => ({ id: i.id, parent: parentOf(i), x, slider: i.slider }));
       if (live.length) rows.push(live);
+      for (const href of Object.values(row[0].links ?? {})) rows.push([{ id: `${LINK_PREFIX}${href}`, parent: parentOf(row[0]), x: 0.5 }]); // (a well's links)
       const open = row.find((i) => i.dropdown?.open);
       if (!open) continue;
       const { columns = 2, options } = open.dropdown;
       for (let k = 0; k < options.length; k += columns) {
-        const choices = options.slice(k, k + columns).filter((o) => !o.disabled).map((o) => ({ id: o.id, parent: open.id }));
+        const choices = options.slice(k, k + columns).map((o, c) => ({ id: o.id, parent: open.id, x: (c + 0.5) / columns, disabled: o.disabled })).filter((o) => !o.disabled);
         if (choices.length) rows.push(choices);
       }
     }

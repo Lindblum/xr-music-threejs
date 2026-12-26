@@ -1,16 +1,21 @@
+import { LINK_PREFIX, openLink } from './about.js';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Canvas } from '@react-three/fiber';
 import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import Scene from './Scene.jsx';
 import { sideBySideEvents } from './SideBySide.jsx';
-import { Hud, ViewPanel } from './Menu.jsx';
+import { Hud, PerformancePanel, ViewPanel } from './Menu.jsx';
+import { headerIcons } from './headerLabel.js';
+import { HeaderLabel } from './HeaderLabel.jsx';
+import { PERFORMANCE_TOGGLE, setPerf } from './perf.js';
+import { usePerformance } from './usePerformance.js';
 import { getLastInput, subscribeLastInput, watchXRInput } from './controlsGuide.js';
 import { PHONE_AR_SESSION_INIT } from './PhoneStereo.jsx';
 import { CardboardOverlay, canUseCardboard, enterCardboard, exitCardboard } from './Cardboard.jsx';
 import { buildCells } from './Fretboard.jsx';
 import { EFFECTS, INSTRUMENTS, loadInstrument, playChord, setBeatGrid, setEffectAmount, setEffectOn, unlockAudio } from './audio.js';
-import { SCALES, TUNINGS, builtChord, chordNotes, chordPitchClasses, keyChordChart, mod12, stockChords } from './music.js';
+import { NOTE_NAMES, SCALES, TUNINGS, builtChord, chordNotes, chordPitchClasses, keyChordChart, mod12, stockChords } from './music.js';
 import { useProgression } from './progression.js';
 import { DEFAULT_SETTINGS, loadSavedProgressions, loadSettings, saveSavedProgressions, saveSettings } from './settings.js';
 import { startRecording, stopRecording } from './recorder.js';
@@ -40,6 +45,7 @@ import {
   STEREO_CONVERGENCE,
   STEREO_DEPTH,
   STEREO_VIEWS,
+  VIEW_ICONS,
   snapToStep,
   viewUnavailable,
 } from './menu.js';
@@ -466,7 +472,7 @@ const getSessionMode = () => store.getState().mode ?? null;
  * belongs to it, not to the AR session (no XR select), and `pressing` says
  * a finger is on it, so gaze play doesn't take it for one held on the view.
  */
-function ScreenMenu({ menu, notes, pressing, viewToggle }) {
+function ScreenMenu({ menu, notes, pressing, viewToggle, performance }) {
   const layer = useRef(null);
   useEffect(() => {
     const el = layer.current;
@@ -485,12 +491,14 @@ function ScreenMenu({ menu, notes, pressing, viewToggle }) {
     <div ref={layer} className="hud-stack" onPointerDown={() => (pressing.current = true)}>
       <Hud menu={menu} notes={notes} />
       {viewToggle && <ViewPanel {...viewToggle} />}
+      <PerformancePanel panel={performance} onSelect={menu.onSelect} />
     </div>
   );
 }
 
 export default function App() {
   const [state, actions, { effectAmounts, slideEffect }] = useMusicState();
+  const perfMenu = usePerformance('xr-music');
   const player = useProgression(state.progression, state.bpm, state.beatsPerMeasure);
   useKeyboard(actions, player);
   // the playing (or paused) chord's notes, raised on the Fretboard; stopped, the key's triad is
@@ -715,6 +723,8 @@ export default function App() {
   const onSelect = (id, source = {}) => {
     playTick(); // (the menu tick, as in grid-game-threejs: every press; the sliders come by onSlide, so their drags don't)
     if (id === MENU_TOGGLE) actions.toggleMenu();
+    else if (id === PERFORMANCE_TOGGLE) perfMenu.toggle();
+    else if (id.startsWith(LINK_PREFIX)) openLink(id);
     else if (id.startsWith(SECTION_PREFIX)) actions.toggleSection(id.slice(SECTION_PREFIX.length));
     else if (id.startsWith(PICK_PREFIX)) {
       const [dropdownId, index] = id.slice(PICK_PREFIX.length).split(':');
@@ -810,7 +820,7 @@ export default function App() {
     labels,
     status,
     open: state.menuOpen,
-    items: menuItems({ ...state, ...(state.textSizeDragged != null && { textSize: state.textSizeDragged }), view, player, analysis, xrResolutionActive }, env),
+    items: menuItems({ ...state, ...(state.textSizeDragged != null && { textSize: state.textSizeDragged }), view, player, analysis, xrResolutionActive }, { ...env, inXR }),
     onSelect,
     // a slider let go: XR Resolution, changed in a session, restarts it at the new size
     onSlide: (id, value, done) => {
@@ -840,10 +850,12 @@ export default function App() {
     error && { text: error, error: true },
   ].filter(Boolean);
   menu.notes = notes; // (the XR panel shows them too)
+  // the Header Label: the instrument, then the key and scale
+  const header = { view: VIEW_ICONS[view], parts: [state.instrument, `${NOTE_NAMES[state.key]} ${state.scale.name}`] };
 
   return (
     <>
-      <Canvas flat dpr={[1, 2]} events={sideBySideEvents} camera={{ position: [-0.5, 1.4, 2.4], fov: 50, near: 0.05, far: 200 }}>
+      <Canvas flat dpr={[1, 2]} events={sideBySideEvents} camera={{ position: [-0.5, 1.4, 2.4], fov: 50, near: 0.05, far: 200 }} onCreated={({ gl }) => setPerf({ renderer: gl })}>
         <XR store={store}>
           <Scene
             cells={cells}
@@ -856,6 +868,8 @@ export default function App() {
             onEffectSwitch={pressEffectSwitch}
             state={{ ...state, view, stereo: phoneStereo, handheld, passthrough: state.background === 'passthrough' }}
             menu={menu}
+            performance={perfMenu.panel}
+            header={header}
             onExitXR={() => selectView('normal')}
             phone={phone}
             holding={holding}
@@ -866,13 +880,20 @@ export default function App() {
           />
         </XR>
       </Canvas>
+      {!inXR && (
+        <HeaderLabel
+          parts={header.parts}
+          icons={headerIcons({ view: header.view, orbit: state.orbit === 'object', input, gyro: gyroUse.on })}
+          sbs={STEREO_VIEWS.includes(view) ? (view === 'sbsFull' ? 'full' : 'half') : null}
+        />
+      )}
       {handheld && <CardboardOverlay split={phoneStereo} onHold={(held) => (holding.current = held)} onExit={exitXR} />}
       {/* the menu on the screen: windowed, or over XR: Phone AR (in the AR session's DOM overlay, or over the motion-sensor view) */}
       {/* (the windowed 3D views draw it in the scene instead, for both eyes: see Scene.jsx) */}
       {((!inXR && !STEREO_VIEWS.includes(view)) || screenMenu) &&
         (sessionActive
-          ? createPortal(<ScreenMenu menu={menu} notes={notes} pressing={menuPressed} viewToggle={viewToggle} />, store.getState().domOverlayRoot)
-          : <ScreenMenu menu={menu} notes={notes} pressing={menuPressed} viewToggle={viewToggle} />)}
+          ? createPortal(<ScreenMenu menu={menu} notes={notes} pressing={menuPressed} viewToggle={viewToggle} performance={perfMenu.panel} />, store.getState().domOverlayRoot)
+          : <ScreenMenu menu={menu} notes={notes} pressing={menuPressed} viewToggle={viewToggle} performance={perfMenu.panel} />)}
     </>
   );
 }

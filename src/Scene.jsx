@@ -8,7 +8,8 @@ import { GazePlay, TouchPlay } from './Touch.jsx';
 import { useControllerGrips } from './Grab.jsx';
 import { Pick } from './Pick.jsx';
 import { ChordFrame, FilterFrame, ToolFrame, chordFrameOffset, filterFrameOffsetY, toolFrameOffset } from './SideFrames.jsx';
-import { XRMenuPanel, XRViewPanel } from './XRMenuPanel.jsx';
+import { HeaderPlaque } from './HeaderPlaque.jsx';
+import { XRMenuPanel, XRPerformancePanel, XRViewPanel } from './XRMenuPanel.jsx';
 import { CSS_PX_M } from './DomPanel.jsx';
 import { SmoothDolly } from './SmoothDolly.jsx';
 import { ControllerGuide } from './ControllerGuide.jsx';
@@ -42,6 +43,7 @@ export const ORBIT_TARGET = [-0.5, 1, -0.5];
 const MENU_POSITION = [-0.78, 1.33, 0.22]; // its top-left corner
 const MENU_ROTATION = [0, 0.9, 0];
 const VIEW_POSITION = [-0.78, 0.66, 0.22]; // the View panel's, under it
+const PERFORMANCE_POSITION = [-0.78, 0.61, 0.22]; // the Performance panel's, under that
 /** The XR Control Guides' grip label while it holds something other than a panel, pick or frame. */
 const GRIP_HELD = { note: 'Let go to stop bending', knob: 'Let go of the knob' };
 // a phone's stereo view is blurrier and smaller than a headset's: a bigger panel stays readable
@@ -71,7 +73,7 @@ const _menuCorner = new THREE.Vector3();
  * The panel before the camera in a windowed 3D view, picked and scrolled by the mouse.
  * `full`, `depth`, `convergence`: as SideBySide's.
  */
-function StereoMenu({ menu, full, depth, convergence }) {
+function StereoMenu({ menu, performance, full, depth, convergence }) {
   const group = useRef(null);
   const controls = useThree((s) => s.controls);
   // the orbit controls leave the mouse to the panel while it's over it (a drag, the wheel)
@@ -101,7 +103,7 @@ function StereoMenu({ menu, full, depth, convergence }) {
   });
   return (
     <group onPointerOver={() => setOrbiting(false)} onPointerOut={() => setOrbiting(true)}>
-      <XRMenuPanel menu={menu} overlay groupRef={group} />
+      <XRMenuPanel menu={menu} performance={performance} overlay groupRef={group} />
     </group>
   );
 }
@@ -403,6 +405,8 @@ export default function Scene({
   onEffectSwitch,
   state,
   menu,
+  performance,
+  header,
   phone,
   holding,
   menuPressed,
@@ -431,14 +435,18 @@ export default function Scene({
   const menuDock = useRef({ to: null, placed: false }); // where the panel is docked: see Grab.jsx
   const viewPanel = useRef(null);
   const viewDock = useRef({ to: null, placed: false }); // ...and the View panel
+  const performanceRef = useRef(null);
+  const performanceDock = useRef({ to: null, placed: false }); // ...and the Performance panel
   // the panels and the ToolFrame aren't drawn in every view: each comes back where it was
   const [setMenuPanel, menuPose] = useKeptPose(menuPanel, { position: MENU_POSITION, rotation: MENU_ROTATION });
   const [setViewPanel, viewPose] = useKeptPose(viewPanel, { position: VIEW_POSITION, rotation: MENU_ROTATION });
+  const [setPerformancePanel, performancePose] = useKeptPose(performanceRef, { position: PERFORMANCE_POSITION, rotation: MENU_ROTATION });
   const [setToolFrame, toolFramePose] = useKeptPose(toolFrame, { position: TOOL_FRAME_POSITION, scale: START_SCALE });
   // stacked on a controller in this order, top to bottom
   const panels = useMemo(
     () => [
       { id: 'menu', object: menuPanel, dock: menuDock, position: MENU_POSITION },
+      { id: 'performance', object: performanceRef, dock: performanceDock, position: PERFORMANCE_POSITION },
       { id: 'view', object: viewPanel, dock: viewDock, position: VIEW_POSITION },
     ],
     [],
@@ -583,7 +591,7 @@ export default function Scene({
       {STEREO_VIEWS.includes(state.view) && !immersive && (
         <>
           <SideBySide full={state.view === 'sbsFull'} depth={state.stereoDepth} convergence={state.stereoConvergence} />
-          <StereoMenu menu={menu} full={state.view === 'sbsFull'} depth={state.stereoDepth} convergence={state.stereoConvergence} />
+          <StereoMenu menu={menu} performance={performance} full={state.view === 'sbsFull'} depth={state.stereoDepth} convergence={state.stereoConvergence} />
         </>
       )}
       {phoneStereo && <PhoneStereoXR />}
@@ -683,7 +691,18 @@ export default function Scene({
             scale={panelScale}
           />
         )}
+        {immersive && !screenMenu && (
+          <XRPerformancePanel
+            panel={performance}
+            onSelect={menu.onSelect}
+            groupRef={setPerformancePanel}
+            stickBusy={(hand) => handles.current.stickBusy?.[hand]}
+            {...performancePose}
+            scale={panelScale}
+          />
+        )}
       </Player>
+      {immersive && <HeaderPlaque {...header} textSize={state.textSize} />}
       {immersive && !hasControllers && <GazeReticle />}
       {/* a gamepad, windowed (in XR the controllers are the gamepads): it moves you, aims at notes and chords, and works the panel */}
       <GamepadControls

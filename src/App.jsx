@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Canvas } from '@react-three/fiber';
 import { XR, createXRStore, useXRSessionModeSupported } from '@react-three/xr';
 import Scene from './Scene.jsx';
+import { useTheme } from './useTheme.js';
 import { sideBySideEvents } from './SideBySide.jsx';
 import { Hud, PerformancePanel, ViewPanel } from './Menu.jsx';
 import { headerIcons } from './headerLabel.js';
@@ -51,6 +52,7 @@ import {
 } from './menu.js';
 import { setVibration } from './Touch.jsx';
 import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
+import { useViewKeys } from './viewKeys.js';
 import { gyroName, gyroSupported, requestGyro, restoreGyro, subscribeGyro } from './gyro.js';
 import { gyroUse, orbitUse } from './Gamepad.jsx';
 
@@ -490,8 +492,8 @@ function ScreenMenu({ menu, notes, pressing, viewToggle, performance }) {
   return (
     <div ref={layer} className="hud-stack" onPointerDown={() => (pressing.current = true)}>
       <Hud menu={menu} notes={notes} />
-      {viewToggle && <ViewPanel {...viewToggle} />}
       <PerformancePanel panel={performance} onSelect={menu.onSelect} />
+      {viewToggle && <ViewPanel {...viewToggle} />}
     </div>
   );
 }
@@ -499,6 +501,7 @@ function ScreenMenu({ menu, notes, pressing, viewToggle, performance }) {
 export default function App() {
   const [state, actions, { effectAmounts, slideEffect }] = useMusicState();
   const perfMenu = usePerformance('xr-music');
+  const [theme, setTheme] = useTheme('xr-music'); // Options → Display → Theme
   const player = useProgression(state.progression, state.bpm, state.beatsPerMeasure);
   useKeyboard(actions, player);
   // the playing (or paused) chord's notes, raised on the Fretboard; stopped, the key's triad is
@@ -730,7 +733,10 @@ export default function App() {
       const [dropdownId, index] = id.slice(PICK_PREFIX.length).split(':');
       const choice = dropdownChoices(env, state)[dropdownId]?.[Number(index)];
       if (choice == null) return; // not a choice, or one this device can't have
-      if (dropdownId === 'view') {
+      if (dropdownId === 'theme') {
+        actions.closeDropdown();
+        setTheme(choice);
+      } else if (dropdownId === 'view') {
         actions.closeDropdown();
         selectView(choice);
       } else if (dropdownId === 'stock') {
@@ -814,13 +820,22 @@ export default function App() {
         ? `XR: phone AR, tracked, ${phoneStereo ? 'stereo' : 'mono'}`
         : `XR: headset ${sessionMode === 'immersive-ar' ? 'AR' : 'VR'}`;
   const env = { xrSupported, passthroughAvailable, checking: !support.checked, phone, headset, input, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus } };
+  // Alt + 2: Normal; Alt + 3: 3D: SBS (Half)
+  useViewKeys({
+    view,
+    views: dropdownChoices(env, state).view, // (null for those this device can't have)
+    pick: (next) => {
+      playTick();
+      selectView(next);
+    },
+  });
   const labels = useMemo(() => possibleLabels({ xrSupported, passthroughAvailable, phone, headset }), [xrSupported, passthroughAvailable, phone, headset]);
   const menu = {
     title: MENU_TITLE,
     labels,
     status,
     open: state.menuOpen,
-    items: menuItems({ ...state, ...(state.textSizeDragged != null && { textSize: state.textSizeDragged }), view, player, analysis, xrResolutionActive }, { ...env, inXR }),
+    items: menuItems({ ...state, theme, ...(state.textSizeDragged != null && { textSize: state.textSizeDragged }), view, player, analysis, xrResolutionActive }, { ...env, inXR }),
     onSelect,
     // a slider let go: XR Resolution, changed in a session, restarts it at the new size
     onSlide: (id, value, done) => {

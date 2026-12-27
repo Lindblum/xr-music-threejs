@@ -1,9 +1,5 @@
 :root {
-  color-scheme: dark;
-  --panel: rgba(10, 14, 28, 0.72);
-  --border: rgba(255, 255, 255, 0.14);
-  --text: #e8ecf6;
-  --muted: #9aa3b8;
+  /* (the colours, --text, --panel, --border, --muted, --ui-ink, --ui-accent, --ui-well-bg…, are Display → Theme's: set by theme.js) */
   --text-scale: 1; /* Accessibility → Text Size: the panel's text and icons (set by App) */
   /* the shared panel tokens (see ../threejs-ui/README.md): one gap between every field, at every level */
   --ui-gap: 6px; /* between fields, and between panels in the column */
@@ -68,13 +64,13 @@ canvas { display: block; touch-action: none; }
 button {
   font: inherit;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ui-ink) / 0.08);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 10px;
   cursor: pointer;
 }
-button:hover { background: rgba(90, 160, 255, 0.3); }
+button:hover { background: rgb(var(--ui-accent) / 0.3); }
 
 /* options: equal-width grey buttons, one per setting, "icon  Name: Value" */
 .menu-items { display: flex; flex-direction: column; gap: var(--ui-gap); }
@@ -93,16 +89,16 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
   min-height: var(--ui-field-h);
   padding: var(--ui-pad-y) var(--ui-pad-x);
   border-radius: var(--ui-radius);
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: rgb(var(--ui-ink) / 0.09);
+  border-color: rgb(var(--ui-ink) / 0.14);
   text-align: left;
   font-size: calc(14.5px * var(--text-scale));
 }
-.menu-btn:hover:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
+.menu-btn:hover:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
 .menu-btn:disabled { opacity: 0.45; cursor: default; }
 /* just text to read, in a button's shape: no hover, a fainter frame */
-.menu-btn.info { cursor: default; background: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.08); }
-.menu-btn.info:hover { background: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.08); }
+.menu-btn.info { cursor: default; background: rgb(var(--ui-ink) / 0.03); border-color: rgb(var(--ui-ink) / 0.08); }
+.menu-btn.info:hover { background: rgb(var(--ui-ink) / 0.03); border-color: rgb(var(--ui-ink) / 0.08); }
 .menu-btn .label { display: flex; flex: 1; gap: 18px; justify-content: space-between; min-width: 0; white-space: nowrap; line-height: 1.25; }
 .menu-btn .name { flex: none; }
 .menu-btn .value { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
@@ -111,16 +107,16 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
 .menu-btn.menu-slider.disabled { opacity: 0.45; }
 .menu-slider input[type='range']:disabled,
 .menu-slider.disabled .menu-track { cursor: default; }
-.menu-slider input[type='range'] { flex: none; width: calc(120px * var(--text-scale)); margin: 0; accent-color: #5aa0ff; cursor: pointer; }
+.menu-slider input[type='range'] { flex: none; width: calc(120px * var(--text-scale)); margin: 0; accent-color: rgb(var(--ui-accent)); cursor: pointer; }
 .menu-sizer .menu-slider input[type='range'] { visibility: hidden; }
 /* ...on a panel in the scene (see Menu.jsx), a track of the same size: dragged along, or pressed where it should go */
 .menu-track { position: relative; flex: none; width: calc(120px * var(--text-scale)); height: calc(16px * var(--text-scale)); cursor: pointer; touch-action: none; }
-.menu-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
-.menu-track-fill { position: absolute; left: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: #5aa0ff; }
-.menu-track-knob { position: absolute; top: 50%; width: calc(14px * var(--text-scale)); height: calc(14px * var(--text-scale)); border-radius: 50%; background: #5aa0ff; transform: translate(-50%, -50%); }
+.menu-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgb(var(--ui-ink) / 0.25); }
+.menu-track-fill { position: absolute; left: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgb(var(--ui-accent)); }
+.menu-track-knob { position: absolute; top: 50%; width: calc(14px * var(--text-scale)); height: calc(14px * var(--text-scale)); border-radius: 50%; background: rgb(var(--ui-accent)); transform: translate(-50%, -50%); }
 /* a field to type into, in a button's shape */
-.menu-input { min-width: 0; font: inherit; font-size: calc(13px * var(--text-scale)); color: var(--text); background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.4); user-select: text; }
-.menu-input:focus { outline: 2px solid rgba(150, 175, 255, 0.9); outline-offset: 0; }
+.menu-input { min-width: 0; font: inherit; font-size: calc(13px * var(--text-scale)); color: var(--text); background: var(--ui-well-bg); border: 1px solid rgb(var(--ui-ink) / 0.4); user-select: text; }
+.menu-input:focus { outline: 2px solid rgb(var(--ui-accent) / 0.9); outline-offset: 0; }
 /* buttons sharing a row, in equal columns */
 .menu-row { display: grid; gap: var(--ui-gap); }
 /* an open section's buttons, set in beneath its header (a step per section, set on it) as far as a dropdown's choices */
@@ -133,9 +129,9 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
   flex-direction: column;
   gap: var(--ui-gap);
   padding: var(--ui-gap);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--ui-well-border);
   border-radius: var(--ui-panel-radius);
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--ui-well-bg);
 }
 /* a compact button: just its label, centred */
 .menu-btn.compact { justify-content: center; gap: 0; padding: 4px 6px; font-size: calc(13.5px * var(--text-scale)); }
@@ -144,13 +140,13 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
 .menu-btn.small { gap: 6px; padding: 4px 8px; font-size: calc(13px * var(--text-scale)); }
 .menu-btn.small .label { gap: 8px; }
 /* the progression's playing chord */
-.menu-btn.current { background: rgba(80, 110, 255, 0.4); border-color: rgba(150, 175, 255, 0.85); }
+.menu-btn.current { background: rgb(var(--ui-accent) / 0.4); border-color: rgb(var(--ui-accent) / 0.85); }
 /* ...in its root note's colour, dark with the current beat bright (set on the button), so light text with a shadow */
-.menu-btn.current.coloured { color: #fff; font-weight: 650; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85); }
+.menu-btn.current.coloured { color: #fff; font-weight: 650; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); box-shadow: 0 0 0 2px rgb(var(--ui-ink) / 0.85); }
 /* the queue's chords: dragged to reorder, dragged out or double-clicked to remove */
 .menu-btn.queued { cursor: grab; touch-action: none; user-select: none; }
 .menu-btn.queued.dragging { opacity: 0.35; cursor: grabbing; }
-.menu-btn.queued.drop-target { outline: 2px dashed rgba(150, 175, 255, 0.95); outline-offset: 1px; }
+.menu-btn.queued.drop-target { outline: 2px dashed rgb(var(--ui-accent) / 0.95); outline-offset: 1px; }
 .queue-ghost {
   position: fixed;
   z-index: 1000;
@@ -170,7 +166,7 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
 
 .note { margin: var(--ui-gap) 0 0; color: var(--muted); font-size: calc(12px * var(--text-scale)); line-height: 1.45; }
 
-.note.error { color: #ff9b8a; }
+.note.error { color: var(--ui-warn); }
 
 
 /* Cardboard stereo view */
@@ -194,7 +190,7 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
   height: 40px;
   padding: 0;
   border-radius: 50%;
-  background: rgba(10, 14, 28, 0.6);
+  background: var(--ui-label-bg);
   font-size: 18px;
 }
 
@@ -216,18 +212,18 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
   min-height: calc(26px * var(--text-scale));
   padding: 2px var(--ui-pad-x);
   border-radius: var(--ui-radius);
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--ui-ink) / 0.05);
+  border-color: rgb(var(--ui-ink) / 0.1);
   text-align: left;
   font-size: calc(13.5px * var(--text-scale));
 }
-.menu-option:hover:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
+.menu-option:hover:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
 /* a choice this device can't have */
-.menu-option:disabled { color: rgba(232, 236, 246, 0.4); cursor: default; } /* dimmed by colour: its icon follows, and opacity over the panel's blur can smear the text */
+.menu-option:disabled { color: color-mix(in srgb, var(--text) 40%, transparent); cursor: default; } /* dimmed by colour: its icon follows, and opacity over the panel's blur can smear the text */
 /* a choice dragged out of the panel to delete it (Load's saved progressions) */
 .menu-option.removable { cursor: grab; touch-action: none; }
 .menu-option.removable.dragging { opacity: 0.35; cursor: grabbing; }
-.menu-option.selected { background: rgba(90, 160, 255, 0.28); border-color: rgba(90, 160, 255, 0.7); } /* (the focus ring's blue, #5aa0ff: physics-sandbox's) */
+.menu-option.selected { background: rgb(var(--ui-accent) / 0.28); border-color: rgb(var(--ui-accent) / 0.7); } /* (the focus ring's colour) */
 .menu-option .option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* the panel never runs off the screen (the column it's in doesn't): its header stays, the buttons scroll */
@@ -246,7 +242,7 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  scrollbar-color: rgb(var(--ui-ink) / 0.3) transparent;
 }
 /* the corner grip that resizes the panel: three diagonal ridges across its inner bottom-right corner (as grid-game-threejs's) */
 .hud-resize {
@@ -267,23 +263,23 @@ button:hover { background: rgba(90, 160, 255, 0.3); }
 
 /* the panels in the scene (XR, and the windowed 3D views: see DomPanel.jsx): painted, so nothing behind them to blur,
    a little more solid, as tall as about 57 cm before they scroll; what's pointed at lights as :hover would */
-.hud.xr { background: rgba(12, 16, 28, 0.92); backdrop-filter: none; -webkit-backdrop-filter: none; max-width: none; max-height: 810px; }
+.hud.xr { background: var(--ui-panel-xr); backdrop-filter: none; -webkit-backdrop-filter: none; max-width: none; max-height: 810px; }
 .hud.xr .queue-ghost { position: absolute; }
-button[data-xr-hover] { background: rgba(90, 160, 255, 0.3); }
-.menu-btn[data-xr-hover]:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
-.menu-option[data-xr-hover]:not(:disabled) { background: rgba(90, 160, 255, 0.3); border-color: rgba(90, 160, 255, 0.7); }
+button[data-xr-hover] { background: rgb(var(--ui-accent) / 0.3); }
+.menu-btn[data-xr-hover]:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
+.menu-option[data-xr-hover]:not(:disabled) { background: rgb(var(--ui-accent) / 0.3); border-color: rgb(var(--ui-accent) / 0.7); }
 .hud-resize[data-xr-hover] { opacity: 1; }
-.menu-track[data-xr-hover] .menu-track-knob { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5); }
-.hud.xr.panel-error { display: block; width: 360px; padding: var(--ui-panel-pad); color: #ffb4a8; }
+.menu-track[data-xr-hover] .menu-track-knob { box-shadow: 0 0 0 3px rgb(var(--ui-ink) / 0.5); }
+.hud.xr.panel-error { display: block; width: 360px; padding: var(--ui-panel-pad); color: var(--ui-warn); }
 
 /* Options → Controls: the drawing of what the input last touched does (controlsGuide.js) */
 /* Controls' drawing: in a well, as every read-only panel, indented as the settings above it */
-.controls-guide { padding: var(--ui-pad-x); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: var(--ui-radius); background: rgba(0, 0, 0, 0.22); }
+.controls-guide { padding: var(--ui-pad-x); border: 1px solid var(--ui-well-border); border-radius: var(--ui-radius); background: var(--ui-well-bg); }
 .controls-guide svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; } /* (wider, its text would outgrow the menu's) */
 
 /* the gamepad in a panel (Gamepad.jsx): the control it has reached lit, ringed in the sliders' blue; and while a panel
    has the controls' focus (the gamepad's, or a click's), the rest of the window dimmed beneath the panels (threejs-ui) */
-[data-pad-focus] { background: rgba(90, 160, 255, 0.42) !important; border-color: rgba(90, 160, 255, 0.9) !important; outline: 2px solid #5aa0ff; outline-offset: -2px; }
+[data-pad-focus] { background: rgb(var(--ui-accent) / 0.42) !important; border-color: rgb(var(--ui-accent) / 0.9) !important; outline: 2px solid rgb(var(--ui-accent)); outline-offset: -2px; }
 body.menu-focus::after { content: ''; position: fixed; inset: 0; z-index: 1; background: rgba(0, 0, 0, 0.25); pointer-events: none; }
 body.menu-focus .hud-stack { z-index: 2; }
 
@@ -301,7 +297,7 @@ body.menu-focus .hud-stack { z-index: 2; }
   max-width: calc(100vw - 24px);
   min-height: var(--ui-field-h);
   padding: 0 var(--ui-pad-x);
-  background: rgba(10, 14, 28, 0.85);
+  background: var(--ui-label-bg);
   border: 1px solid var(--border);
   border-radius: var(--ui-radius);
   backdrop-filter: blur(10px);
@@ -337,26 +333,26 @@ body.menu-focus .hud-stack { z-index: 2; }
   row-gap: 2px;
   contain: inline-size; /* (long text wraps; it doesn't widen the panel) */
   padding: var(--ui-pad-y) var(--ui-pad-x);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--ui-well-border);
   border-radius: var(--ui-radius);
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--ui-well-bg);
   font-size: calc(13px * var(--text-scale));
   line-height: 1.4;
 }
 .menu-well .well-name { color: var(--muted); font-weight: 600; }
 .menu-well .well-value { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .menu-well .well-value.metered { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-pad-x); }
-.menu-well .well-value.warn { color: #ff8a8a; }
+.menu-well .well-value.warn { color: var(--ui-warn); }
 /* a row's bar (the Performance panel's): reddish while the figure's bad */
-.menu-meter { flex: 0 1 auto; width: calc(120px * var(--text-scale)); height: calc(8px * var(--text-scale)); border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
-.menu-meter > span { display: block; height: 100%; border-radius: inherit; background: #5aa0ff; transition: width 0.5s linear, background-color 0.3s; }
-.well-value.warn .menu-meter > span { background: #ff5a5a; }
+.menu-meter { flex: 0 1 auto; width: calc(120px * var(--text-scale)); height: calc(8px * var(--text-scale)); border-radius: 999px; background: rgb(var(--ui-ink) / 0.18); overflow: hidden; }
+.menu-meter > span { display: block; height: 100%; border-radius: inherit; background: rgb(var(--ui-accent)); transition: width 0.5s linear, background-color 0.3s; }
+.well-value.warn .menu-meter > span { background: var(--ui-warn-bar); }
 /* the Performance panel is kept whole while Options scrolls (a very short window aside) */
 @media (min-height: 500px) { .hud[data-panel='performance'] { flex-shrink: 0; } }
 .hud[data-panel='performance']:not(.collapsed) { width: calc(330px * var(--text-scale)); } /* (its longest row, the bar beside it) */
 /* the 3D views' panels, one above the other in the scene (XRMenuPanel.jsx) */
 .panel-column { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-gap); }
 .menu-well.selectable { user-select: text; cursor: text; }
-.menu-well a { color: #8fbcff; border-radius: 3px; text-underline-offset: 2px; }
-.menu-well a:hover { color: #fff; }
-.menu-well a:focus-visible { outline: 2px solid #5aa0ff; outline-offset: 2px; }
+.menu-well a { color: var(--ui-link); border-radius: 3px; text-underline-offset: 2px; }
+.menu-well a:hover { color: var(--text); }
+.menu-well a:focus-visible { outline: 2px solid rgb(var(--ui-accent)); outline-offset: 2px; }

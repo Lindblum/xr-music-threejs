@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useXRStore } from '@react-three/xr';
 import * as THREE from 'three';
+import { ui } from './theme.js';
 
 // Accessibility → XR Control Guides, as grid-game-threejs's: a label beside each of a
 // controller's buttons, stick, trigger, grip and menu button saying what it does right now.
@@ -74,7 +75,7 @@ class Label {
 
   /** Shows `text` (lines split by \n) `scale` times TEXT_M a line, redrawn only when it changed; anchored at its `side` edge ('left', 'right' or 'center'). */
   setText(text, side, scale) {
-    const key = `${text}|${side}|${scale}`;
+    const key = `${ui.id}|${text}|${side}|${scale}`;
     if (key === this.key) return;
     this.key = key;
     const lines = text.split('\n');
@@ -91,11 +92,11 @@ class Label {
     ctx.font = `600 ${FONT_PX}px system-ui, sans-serif`;
     const w = Math.min(CANVAS_W, Math.max(...lines.map((l) => ctx.measureText(l).width)) + PAD_PX * 2);
     const x0 = side === 'left' ? 0 : side === 'center' ? (CANVAS_W - w) / 2 : CANVAS_W - w; // (the box hugs the edge nearest the controller)
-    ctx.fillStyle = 'rgba(12, 16, 24, 0.78)';
+    ctx.fillStyle = ui.label;
     ctx.beginPath();
     ctx.roundRect(x0, 0, w, h, 14);
     ctx.fill();
-    ctx.fillStyle = '#eef3fa';
+    ctx.fillStyle = ui.text;
     ctx.textBaseline = 'middle';
     lines.forEach((l, i) => ctx.fillText(l, x0 + PAD_PX, PAD_PX + LINE_PX * (i + 0.5)));
     this.texture.needsUpdate = true;

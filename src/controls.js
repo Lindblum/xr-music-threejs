@@ -28,6 +28,8 @@ export const CONTROLS = {
       { keys: ['T'], action: 'Next tuning (Shift: previous)' },
       { keys: ['E'], action: 'Echo on / off' },
       { keys: ['Enter'], action: 'Options' },
+      { keys: ['Alt', '2'], action: 'View Mode: Normal (2D)' },
+      { keys: ['Alt', '3'], action: 'View Mode: 3D: SBS (Half)' },
     ],
   },
   touch: {

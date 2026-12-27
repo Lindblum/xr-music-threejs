@@ -1,8 +1,9 @@
-import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGazeTarget } from './Gaze.jsx';
+import { getTheme, subscribeTheme, ui } from './theme.js';
 
 // A page element shown as a panel in the 3D scene: the same JSX the page
 // uses (the menu, the View panel), mounted in its own React root on a hidden
@@ -283,6 +284,8 @@ export function DomPanel({ children, overlay = false, stickBusy, onSource, group
   // and timers back while it shows one), whenever the element has changed; until it has a size, every frame
   const dirty = useRef(true);
   const painting = useRef(false);
+  const theme = useSyncExternalStore(subscribeTheme, getTheme); // (Display → Theme: its colours are the page's, not the element's)
+  useEffect(() => void (dirty.current = true), [theme]);
   useEffect(() => {
     if (!host) return;
     const mark = () => (dirty.current = true);
@@ -471,7 +474,7 @@ export function DomPanel({ children, overlay = false, stickBusy, onSource, group
         {!overlay && (
           // (the face is what's pointed at; drawn first, behind it)
           <mesh ref={slab} geometry={slabShape} renderOrder={-1} raycast={() => null}>
-            <meshStandardMaterial color={0x1c2230} roughness={0.55} metalness={0.15} transparent opacity={0.8} depthWrite={false} />
+            <meshStandardMaterial color={ui.slab} roughness={0.55} metalness={0.15} transparent opacity={0.8} depthWrite={false} />
           </mesh>
         )}
       </mesh>

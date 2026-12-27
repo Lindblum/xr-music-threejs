@@ -23,8 +23,9 @@ import {
   sameChord,
   stockChords,
 } from './music.js';
-import { INPUT_NAMES, controlsGuide } from './controlsGuide.js';
+import { controlsGuide } from './controlsGuide.js';
 import { CONTROLS } from './controls.js';
+import { THEMES, themeLabel, themeOptions } from './theme.js';
 
 export const MENU_TITLE = 'Fretboard XR';
 
@@ -175,7 +176,7 @@ export const snapToStep = (v, { min, max, step }) => Number((Math.round(Math.min
 export const CHORD_PREFIX = 'chord-';
 
 /** The dropdowns' ids. */
-export const DROPDOWNS = ['instrument', 'quantize', 'playOnSelect', 'playOnBeat', 'scale', 'key', 'tuning', 'bpm', 'beats', 'stock', 'load', 'degree', 'alteration', 'quality', 'modifier', 'background', 'view'];
+export const DROPDOWNS = ['theme', 'instrument', 'quantize', 'playOnSelect', 'playOnBeat', 'scale', 'key', 'tuning', 'bpm', 'beats', 'stock', 'load', 'degree', 'alteration', 'quality', 'modifier', 'background', 'view'];
 
 /**
  * The choices behind each dropdown on this device, in list order. App
@@ -200,6 +201,7 @@ export function dropdownChoices(env, state) {
     modifier: CHORD_MODIFIERS.map((m) => m.id),
     // every one, in list order; null where this device can't have it
     background: BACKGROUNDS.map((b) => (backgroundUnavailable(b, env) ? null : b)),
+    theme: THEMES,
     view: VIEWS.map((v) => (viewUnavailable(v, env) ? null : v)),
   };
 }
@@ -513,6 +515,13 @@ function displayItems(state, env) {
   const inXRView = XR_VIEWS.includes(state.view);
   return [
     {
+      id: 'theme', // (state.theme: the one shown, the system's light or dark until one's chosen)
+      label: `Theme: ${themeLabel(state.theme)}`,
+      icon: 'theme',
+      title: "The menus' colours (until you choose, your system's light or dark)",
+      dropdown: dropdown(state, 'theme', THEMES.map(themeLabel), THEMES.indexOf(state.theme), themeOptions().map((t) => t.icon)),
+    },
+    {
       id: 'view',
       label: `View Mode: ${VIEW_LABELS[state.view]}`,
       icon: VIEW_ICONS[state.view],
@@ -788,7 +797,7 @@ export function menuItems(state, env) {
     const open = Boolean(state.sections?.[id]);
     // its buttons indented beneath it, as a dropdown's choices are (a section within it, a step further)
     return [
-      { id: `${SECTION_PREFIX}${id}`, label: id === 'controls' ? `Controls: ${INPUT_NAMES[env.input ?? 'mk']}` : label, icon, section: { open } },
+      { id: `${SECTION_PREFIX}${id}`, label, icon, section: { open } },
       ...(open ? items(state, env).map((item) => ({ ...item, indent: (item.indent ?? 0) + 1 })) : []),
     ];
   });
@@ -804,6 +813,7 @@ const ALL_OPEN = { ...Object.fromEntries(SECTIONS.map(({ id }) => [id, true])), 
  */
 const STOPPED = { playing: false, started: false, index: null, beat: 0 };
 const SAMPLE_STATE = {
+  theme: 'light',
   scale: SCALES[0],
   tuning: TUNINGS[0],
   quantize: 0,
@@ -853,6 +863,7 @@ export function possibleLabels(env) {
     ...TUNINGS.map((tuning) => ({ tuning })),
     ...BACKGROUNDS.map((background) => ({ background })),
     ...VIEWS.map((view) => ({ view })),
+    ...THEMES.map((theme) => ({ theme })),
     ...QUANTIZE.map((q) => ({ quantize: q.division })),
     ...PLAY_ON_SELECT.map((p) => ({ playOnSelect: p.id, playOnBeat: p.id })),
     { velocity: true },
@@ -920,7 +931,6 @@ export function possibleLabels(env) {
             indent: block.indent,
           });
         }
-  for (const name of Object.values(INPUT_NAMES)) labels.add(`Controls: ${name}`);
   // the gyro's, whatever's connected (indented in Controls)
   for (const text of ['Gyro Turning: No Gyro Found', `Gyro Sensitivity: ${percent(GYRO_SENSITIVITY.max)}`, 'Gyro Controller: No Gyro in It', 'Gyro Controller: PS4-Style Controller'])
     rows.set(text, { row: [{ text, span: 1, icon: true, trailing: false, slider: text.startsWith('Gyro Sensitivity') }], small: false, compact: false, group: false, indent: 1 });

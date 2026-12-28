@@ -28,7 +28,7 @@ export const CONTROLS = {
       { keys: ['T'], action: 'Next tuning (Shift: previous)' },
       { keys: ['E'], action: 'Echo on / off' },
       { keys: ['Enter'], action: 'Options' },
-      { keys: ['C'], action: 'Camera Tracking' },
+      { keys: ['Alt', 'C'], action: 'Camera Tracking' },
       { keys: ['Alt', '2'], action: 'View Mode: Normal (2D)' },
       { keys: ['Alt', '3'], action: 'View Mode: 3D: SBS (Half)' },
       { keys: ['Alt', 'P'], action: 'Performance on / off' },

@@ -26,7 +26,7 @@ Settings and the progression persist in a cookie.
 | `I` / `Shift+I` | Next / previous instrument |
 | `K`, `S`, `T`, `E` | Cycle key, scale, tuning, echo |
 | `Enter` | Show / hide the panel |
-| `C` | Camera Tracking (a camera chosen) |
+| `Alt+C` | Camera Tracking (a camera chosen) |
 | `Alt+P` | Performance on / off |
 
 ## Mouse and gamepad
@@ -52,7 +52,7 @@ With a PlayStation or Switch Pro pad in Chrome or Edge, Options → Controls →
 
 ### Camera Tracking
 
-The webcam as a control, windowed (`src/eye/`, threejs-ui's shared files; read on this device with MediaPipe's face landmarker, never sent). Options → Controls: **Camera** picks it; **Camera Tracking** (`C`) opens its panel, with the picture, Set Home Position and the finer settings; **Head Tracking** leans the view the way your head moves from home; **Head Turning** turns it with your face, and back, on top of where the controls point it. R3 on a gamepad, or the panel, sets home.
+The webcam as a control, windowed (`src/eye/`, threejs-ui's shared files; read on this device with MediaPipe's face landmarker, never sent). Options → Controls: **Camera** picks it; **Camera Tracking** (`Alt+C`) opens its panel, with the picture, Set Home Position and the finer settings; **Head Tracking** leans the view the way your head moves from home; **Head Turning** turns it with your face, and back, on top of where the controls point it. R3 on a gamepad, or the panel, sets home.
 
 ## Develop
 

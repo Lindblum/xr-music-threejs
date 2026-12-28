@@ -894,10 +894,13 @@ export default function App() {
       : null;
   // what the gamepad does in the scene, besides moving and playing (Gamepad.jsx)
   const padActions = { togglePlay: player.toggle, stop: player.stop, nextInstrument: actions.nextInstrument };
+  const cameraTrouble = tracking.open ? null : tracking.error || tracking.cameraError; // (its panel, open, says it itself)
+  // what's gone wrong, at the foot of the menu (threejs-ui README, Errors)
   const notes = [
     state.saveError && { text: state.saveError, error: true },
     sample === 'error' && { text: `Couldn't load ${state.instrument}.`, error: true },
     error && { text: error, error: true },
+    cameraTrouble && { text: `Camera: ${cameraTrouble}`, error: true },
   ].filter(Boolean);
   menu.notes = notes; // (the XR panel shows them too)
   // the Header Label: the instrument, then the key and scale
@@ -944,7 +947,6 @@ export default function App() {
           {tracking.open && (
             <CameraPanel key={state.camera} tracker={tracking.tracker} settings={state} onSetting={actions.setCamera} onClose={() => tracking.setOpen(false)} />
           )}
-          {tracking.error && !tracking.open && <p className="toast">Camera: {tracking.error}</p>}
         </>
       )}
       {handheld && <CardboardOverlay split={phoneStereo} onHold={(held) => (holding.current = held)} onExit={exitXR} />}

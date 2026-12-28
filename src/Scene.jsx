@@ -18,6 +18,7 @@ import { CameraBackground, CardboardRig } from './Cardboard.jsx';
 import { GazeReticle } from './Gaze.jsx';
 import { PhoneStereoCameraFeed, PhoneStereoXR } from './PhoneStereo.jsx';
 import { GamepadControls, look } from './Gamepad.jsx';
+import { HeadCamera, unleaned } from './HeadCamera.jsx';
 import { SOLID_BACKGROUND, STEREO_VIEWS } from './menu.js';
 import { xrTexts } from './controls.js';
 import { allNotesOff, noteOff, noteOn, setBend } from './audio.js';
@@ -140,8 +141,10 @@ function MouseLook() {
       // a quarter turn per screen height; the mouse turns as the right stick does (dragged right: the
       // view turns right; up: looks up), a finger drags the scene round with it (as touch screens do)
       const k = (MOUSE_LOOK_TURN / el.clientHeight) * (e.pointerType === 'mouse' ? -1 : 1);
-      look(camera, controls, dx * k, dy * k);
-      controls.update();
+      unleaned(camera, () => {
+        look(camera, controls, dx * k, dy * k);
+        controls.update();
+      });
     };
     const onUp = (e) => down.delete(e.pointerId);
     el.addEventListener('pointerdown', onDown);
@@ -414,6 +417,7 @@ export default function Scene({
   instrumentChoice,
   onExitXR,
   padActions,
+  tracking,
 }) {
   const inSession = useXR((s) => s.mode === 'immersive-vr' || s.mode === 'immersive-ar');
   const inAR = useXR((s) => s.mode === 'immersive-ar');
@@ -726,6 +730,7 @@ export default function Scene({
           <OrbitControls makeDefault target={ORBIT_TARGET} enableDamping enableRotate={state.orbit === 'object'} minDistance={0.3} maxDistance={8} />
           <SmoothDolly />
           {state.orbit !== 'object' && <MouseLook />}
+          <HeadCamera tracking={tracking} settings={state} enabled={!immersive} />
         </IfInSessionMode>
       )}
     </>

@@ -18,8 +18,8 @@ export const openLink = (id) => window.open(id.slice(LINK_PREFIX.length), '_blan
 export const aboutRows = (title) => [
   [title, 'A fretboard of note cubes you play by touch in XR, or with the mouse', 0],
   ['Version', commit ? `${version} (${commit}), ${date}` : `${version} (development)`, 0],
-  ['Built With', `three.js r${REVISION}, React ${REACT}, react-three (fiber, drei, xr), Lineicons`, 0],
+  ['Built With', `three.js r${REVISION}, React ${REACT}, react-three (fiber, drei, xr), MediaPipe, Lineicons`, 0],
   ['Source', SOURCE, 0],
-  ['Assets', 'Sky: ESO/S. Brunier (CC BY 4.0), recoloured', 0],
-  ['Privacy', 'What the microphone records for Analyze stays on this device. Settings and progressions are kept in this browser', 0],
+  ['Assets', 'Sky: ESO/S. Brunier (CC BY 4.0), recoloured. Face model: MediaPipe (Google)', 0],
+  ['Privacy', 'What the microphone records for Analyze, and the camera if you turn it on, stay on this device. Settings and progressions are kept in this browser', 0],
 ];

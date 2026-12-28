@@ -6,6 +6,9 @@ import { sameChord } from './music.js';
 import { PERFORMANCE_TOGGLE } from './perf.js';
 import { playTick } from './sound.js';
 import { takeGyro } from './gyro.js';
+import { recentreHead, unleaned } from './HeadCamera.jsx';
+import { chosenPads } from './gamepads.js';
+import { cameraPanel } from './cameraPanel.js';
 import { getLastInput } from './controlsGuide.js';
 
 // A gamepad, windowed (standard mapping; in XR the controllers are the gamepads, see Grab.jsx). The
@@ -48,7 +51,7 @@ const RETICLE_IDLE = '#ffffff';
 const RETICLE_ON = '#5aa0ff'; // over a note or a chord: the sliders' blue
 // the standard mapping's buttons
 const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, view: 8, start: 9, L3: 10, R3: 11, up: 12, down: 13, left: 14, right: 15 };
-const EDGES = ['A', 'B', 'X', 'LB', 'RB', 'L3', 'start', 'left', 'right']; // the buttons read by their press
+const EDGES = ['A', 'B', 'X', 'LB', 'RB', 'L3', 'R3', 'start', 'left', 'right']; // the buttons read by their press
 
 /** Controls → Gyro Turning, as App.jsx last drew it: { on (and a gyro found, windowed), sensitivity }. */
 export const gyroUse = { on: false, sensitivity: 1 };
@@ -107,7 +110,7 @@ const inUse = (p) => p.buttons.some((b) => b.pressed) || p.axes.some((v) => Math
  * `switched`: it's just taken over (its buttons held then aren't fresh presses).
  */
 function readPad() {
-  const pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => p?.connected);
+  const pads = chosenPads();
   const used = pads.find((p) => p.index !== activeIndex && inUse(p));
   let switched = false;
   if (used) {
@@ -182,6 +185,9 @@ export function orbitTarget(camera, controls, yaw, pitch) {
   }
   camera.position.copy(controls.target).add(_offset);
 }
+
+/** Whether a menu has the focus (the Camera Tracking panel too): the view isn't turned by the gyro or the head. */
+export const menuFocused = () => padMenu.active || cameraPanel.open;
 
 /** Where control `id` is in `rows` (focusRows'): { r, c }, or null. */
 function find(rows, id) {
@@ -282,13 +288,15 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
     const pad = enabled ? readPad() : null;
     // Controls → Gyro Turning: the degrees the pad's turned since last frame (taken every frame, so none pile up while it's off)
     const gyro = takeGyro();
-    if (gyroUse.on && enabled && controls && !padMenu.active && (gyro.yaw || gyro.pitch)) {
+    if (gyroUse.on && enabled && controls && !menuFocused() && (gyro.yaw || gyro.pitch)) {
       const k = gyroUse.sensitivity * THREE.MathUtils.DEG2RAD;
-      look(camera, controls, gyro.yaw * k, gyro.pitch * k); // (yaw +: turned left; pitch +: up)
-      controls.update();
+      unleaned(camera, () => {
+        look(camera, controls, gyro.yaw * k, gyro.pitch * k); // (yaw +: turned left; pitch +: up)
+        controls.update();
+      });
     }
     // the reticle: shown while the gamepad's in use in the scene, at what it's over (or a little way off), always the same size on the screen
-    const showReticle = enabled && !padMenu.active && getLastInput() === 'pad';
+    const showReticle = enabled && !menuFocused() && getLastInput() === 'pad';
     const aim = showReticle || held.current ? aimed() : null;
     const r = reticle.current;
     if (r) {
@@ -310,6 +318,12 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
     }
     // another pad taken over: what it holds down already isn't pressed now
     if (pad.switched) for (const b of EDGES) was.current[b] = pad[b];
+    if (cameraPanel.open) {
+      // (the Camera Tracking panel reads the pad itself; what's held as it closes isn't pressed then)
+      release();
+      for (const b of EDGES) was.current[b] = pad[b];
+      return;
+    }
     dt = Math.min(dt, 0.1);
     const now = state.clock.elapsedTime;
     const pressedNow = (b) => pad[b] && !was.current[b];
@@ -434,6 +448,7 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
       if (pressedNow('left') || pressedNow('right')) actions.nextInstrument(pad.right ? 1 : -1);
       if (pressedNow('X')) actions.togglePlay();
       if (pressedNow('B')) actions.stop();
+      if (pressedNow('R3')) recentreHead();
 
       // moving and looking round (L3: faster, until the left stick, pushed since, comes back to rest;
       // L3 may be pressed before the stick's pushed, or while it is)
@@ -452,11 +467,13 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
           .addScaledVector(_forward, -pad.ls.y)
           .addScaledVector(_up, rise)
           .multiplyScalar(MOVE_SPEED * (sprint.current ? SPRINT : 1) * dt);
-        camera.position.add(_move);
-        controls.target.add(_move);
-        if (orbitUse.on) orbitTarget(camera, controls, -pad.rs.x * LOOK_RATE * dt, -pad.rs.y * LOOK_RATE * dt);
-        else look(camera, controls, -pad.rs.x * LOOK_RATE * dt, -pad.rs.y * LOOK_RATE * dt);
-        controls.update();
+        unleaned(camera, () => {
+          camera.position.add(_move);
+          controls.target.add(_move);
+          if (orbitUse.on) orbitTarget(camera, controls, -pad.rs.x * LOOK_RATE * dt, -pad.rs.y * LOOK_RATE * dt);
+          else look(camera, controls, -pad.rs.x * LOOK_RATE * dt, -pad.rs.y * LOOK_RATE * dt);
+          controls.update();
+        });
       }
     }
     // the reticle touching a touch-to-play note sounds it, as the mouse's hover and the gaze do (unless A / RT's playing)

@@ -28,8 +28,10 @@ export const CONTROLS = {
       { keys: ['T'], action: 'Next tuning (Shift: previous)' },
       { keys: ['E'], action: 'Echo on / off' },
       { keys: ['Enter'], action: 'Options' },
+      { keys: ['C'], action: 'Camera Tracking' },
       { keys: ['Alt', '2'], action: 'View Mode: Normal (2D)' },
       { keys: ['Alt', '3'], action: 'View Mode: 3D: SBS (Half)' },
+      { keys: ['Alt', 'P'], action: 'Performance on / off' },
     ],
   },
   touch: {
@@ -41,6 +43,7 @@ export const CONTROLS = {
   pad: {
     L: 'Move (level, the way you face)\nOptions: step',
     L3: 'Twice as fast (till the stick’s let go)',
+    R3: 'Head Tracking / Turning: home is here',
     R: 'Look round, or orbit (Controls → Orbit; the reticle touching a bright note plays it)',
     A: 'Play the note aimed at (held: strum across); choose the chord aimed at\nOptions: press',
     RT: 'Play, as hard as it’s pulled',

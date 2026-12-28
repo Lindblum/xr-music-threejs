@@ -55,6 +55,12 @@ import { initSound, playTick, setVolume, wakeSoundInXR } from './sound.js';
 import { useViewKeys } from './viewKeys.js';
 import { gyroName, gyroSupported, requestGyro, restoreGyro, subscribeGyro } from './gyro.js';
 import { gyroUse, orbitUse } from './Gamepad.jsx';
+import CameraPanel from './eye/CameraPanel.jsx';
+import HeadGuide from './eye/HeadGuide.jsx';
+import { useCameraTracking } from './eye/useCameraTracking.js';
+import { cameraPanel, useCameraKey } from './cameraPanel.js';
+import { ALLOW_CAMERAS, CAMERA_DEFAULTS, CAMERA_TOGGLES } from './eye/options.js';
+import { choosePad, useGamepads } from './gamepads.js';
 
 // View Mode: Normal and 3D: SBS (Half, for 3D TVs and projectors; Full, for
 // phone viewers like Cardboard) are windowed; Display → 3D Depth and 3D
@@ -160,8 +166,10 @@ function useMusicState() {
   const [stereoDepth, setStereoDepth] = useState(saved.stereoDepth); // ...3D Depth (3D: SBS)
   const [stereoConvergence, setStereoConvergence] = useState(saved.stereoConvergence); // ...3D Convergence, metres
   const [orbit, setOrbit] = useState(saved.orbit); // Controls → Orbit: 'user' | 'object' (Scene.jsx, Gamepad.jsx)
+  const [gamepad, setGamepad] = useState(saved.gamepad); // Controls → Gamepad: the one last used, or one chosen (see gamepads.js)
   const [gyroTurning, setGyroTurning] = useState(saved.gyroTurning); // Controls: a gamepad's gyro turns the view (see gyro.js)
   const [gyroSensitivity, setGyroSensitivity] = useState(saved.gyroSensitivity); // ...how far
+  const [camera, setCamera] = useState(() => Object.fromEntries(Object.keys(CAMERA_DEFAULTS).map((id) => [id, saved[id]]))); // Controls: Camera Tracking's (eye/options.js)
   const [menuOpen, setMenuOpen] = useState(true); // shared by the windowed and XR panels
   const [sections, setSections] = useState({ music: true }); // the menu's sections open: id -> true (see menu.js)
   const [dropdown, setDropdown] = useState(null); // the dropdown whose list is open
@@ -182,9 +190,9 @@ function useMusicState() {
   // the FilterFrame's sliders, effect id -> 0..1: they move every frame while dragged, so they're no state (see SideFrames.jsx)
   const effectAmounts = useRef(saved.effectAmounts);
   const latest = useRef(null); // the settings as they are now, for saving the sliders with
-  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, orbit, gyroTurning, gyroSensitivity };
+  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, orbit, gamepad, gyroTurning, gyroSensitivity, ...camera };
   const save = useCallback(() => saveSettings({ ...latest.current, effectAmounts: effectAmounts.current }), []);
-  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, orbit, gyroTurning, gyroSensitivity]);
+  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, orbit, gamepad, gyroTurning, gyroSensitivity, camera]);
   // a slider moved: heard at once, and saved once it's been still a moment
   const saveTimer = useRef(null);
   const slideEffect = useCallback(
@@ -216,7 +224,9 @@ function useMusicState() {
       toggleNoteTouch: (key) => setNoteTouch((t) => ({ ...t, [key]: !t[key] })),
       toggleControllerGuide: () => setControllerGuide((v) => !v),
       toggleOrbit: () => setOrbit((v) => (v === 'object' ? 'user' : 'object')),
+      setGamepad,
       toggleGyroTurning: () => setGyroTurning((v) => !v),
+      setCamera: (change) => setCamera((c) => ({ ...c, ...change })),
       /** Accessibility's sliders: Volume, Text Size and Vibration (see menu.js), each kept on its steps. */
       commitTextSize,
       slide: (id, value) => {
@@ -365,8 +375,10 @@ function useMusicState() {
     stereoDepth,
     stereoConvergence,
     orbit,
+    gamepad,
     gyroTurning,
     gyroSensitivity,
+    ...camera,
   };
   return [state, actions, { effectAmounts, slideEffect }];
 }
@@ -644,9 +656,19 @@ export default function App() {
   useEffect(() => {
     restoreGyro();
   }, []);
+  choosePad(state.gamepad); // (Gamepad.jsx reads only that one)
+  const gamepads = useGamepads();
   gyroUse.on = state.gyroTurning && Boolean(gyro) && !inXR; // (the gamepad's frame reads it: Gamepad.jsx)
   orbitUse.on = state.orbit === 'object'; // Controls → Orbit (the right stick reads it: Gamepad.jsx)
   gyroUse.sensitivity = state.gyroSensitivity;
+  // Controls → Camera Tracking: the camera, its panel, home (eye/useCameraTracking.js; the view's: HeadCamera.jsx)
+  const tracking = useCameraTracking({ app: 'xr-music', settings: state, inXR });
+  cameraPanel.open = tracking.open && !inXR;
+  const openCameraPanel = () => {
+    if (state.menuOpen) actions.toggleMenu();
+    tracking.setOpen(true);
+  };
+  useCameraKey(inXR || !state.camera || tracking.open ? null : openCameraPanel);
 
   // into an XR view, straight from the tap
   const enterXR = async (stereo) => {
@@ -739,6 +761,13 @@ export default function App() {
       } else if (dropdownId === 'view') {
         actions.closeDropdown();
         selectView(choice);
+      } else if (choice === ALLOW_CAMERAS) tracking.allow(); // (the browser's prompt; the list stays open, to choose from once they're named)
+      else if (dropdownId === 'camera') {
+        actions.closeDropdown();
+        actions.setCamera({ camera: choice });
+      } else if (dropdownId === 'gamepad') {
+        actions.closeDropdown();
+        actions.setGamepad(choice);
       } else if (dropdownId === 'stock') {
         // playing, it carries on with the new progression from its start; otherwise it's stopped
         if (player.playing) player.select(0);
@@ -760,6 +789,8 @@ export default function App() {
     else if (id === 'controllerGuide') actions.toggleControllerGuide();
     else if (id === 'orbit') actions.toggleOrbit();
     else if (id === 'gyroTurning') actions.toggleGyroTurning();
+    else if (CAMERA_TOGGLES.includes(id)) actions.setCamera({ [id]: !state[id] });
+    else if (id === 'calibrate') openCameraPanel();
     else if (id === 'findGyro') {
       // (the browser's device chooser: it needs a click, so a gamepad's press may be refused)
       setGyroStatus(null);
@@ -819,14 +850,18 @@ export default function App() {
       : phone
         ? `XR: phone AR, tracked, ${phoneStereo ? 'stereo' : 'mono'}`
         : `XR: headset ${sessionMode === 'immersive-ar' ? 'AR' : 'VR'}`;
-  const env = { xrSupported, passthroughAvailable, checking: !support.checked, phone, headset, input, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus } };
-  // Alt + 2: Normal; Alt + 3: 3D: SBS (Half)
+  const env = { xrSupported, passthroughAvailable, checking: !support.checked, phone, headset, input, gyro: { supported: gyroSupported(), name: gyro, status: gyroStatus }, gamepads, cameras: tracking.cameras, cameraError: tracking.cameraError };
+  // Alt + 2: Normal; Alt + 3: 3D: SBS (Half); Alt + P: Performance
   useViewKeys({
     view,
-    views: dropdownChoices(env, state).view, // (null for those this device can't have)
+    views: cameraPanel.open ? [] : dropdownChoices(env, state).view, // (null for those this device can't have)
     pick: (next) => {
       playTick();
       selectView(next);
+    },
+    performance: () => {
+      playTick();
+      perfMenu.toggle();
     },
   });
   const labels = useMemo(() => possibleLabels({ xrSupported, passthroughAvailable, phone, headset }), [xrSupported, passthroughAvailable, phone, headset]);
@@ -892,15 +927,25 @@ export default function App() {
             instrumentChoice={instrumentChoice}
             screenMenu={screenMenu}
             padActions={padActions}
+            tracking={tracking}
           />
         </XR>
       </Canvas>
       {!inXR && (
         <HeaderLabel
           parts={header.parts}
-          icons={headerIcons({ view: header.view, orbit: state.orbit === 'object', input, gyro: gyroUse.on })}
+          icons={headerIcons({ view: header.view, orbit: state.orbit === 'object', input, gyro: gyroUse.on, headTurning: tracking.headTurning, headTracking: tracking.headTracking })}
           sbs={STEREO_VIEWS.includes(view) ? (view === 'sbsFull' ? 'full' : 'half') : null}
         />
+      )}
+      {!inXR && (
+        <>
+          <HeadGuide guide={tracking.guide} sbs={STEREO_VIEWS.includes(view) ? (view === 'sbsFull' ? 'full' : 'half') : null} />
+          {tracking.open && (
+            <CameraPanel key={state.camera} tracker={tracking.tracker} settings={state} onSetting={actions.setCamera} onClose={() => tracking.setOpen(false)} />
+          )}
+          {tracking.error && !tracking.open && <p className="toast">Camera: {tracking.error}</p>}
+        </>
       )}
       {handheld && <CardboardOverlay split={phoneStereo} onHold={(held) => (holding.current = held)} onExit={exitXR} />}
       {/* the menu on the screen: windowed, or over XR: Phone AR (in the AR session's DOM overlay, or over the motion-sensor view) */}

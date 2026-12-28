@@ -48,6 +48,7 @@ function Label({ text }) {
 
 /** What a button's right edge shows: a section's or a dropdown's chevron. */
 function trailingIcon(item) {
+  if (item.more) return 'more'; // (it opens a panel of its own)
   if (item.section) return item.section.open ? 'dropdownOpen' : 'dropdown';
   if (item.dropdown) return item.dropdown.open ? 'dropdownOpen' : 'dropdown';
   return null;

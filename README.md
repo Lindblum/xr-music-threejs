@@ -12,7 +12,7 @@ A fretboard of note cubes you play by touch in WebXR, or with the mouse on deskt
 - **Progressions**: 13 stock progressions or build your own from degree triads, alterations, qualities and 7th/6th/add9 modifiers. Drag to reorder, play/pause/stop, and optionally hear each chord as it lands.
 - **XR**: grab, move, scale and rotate the board; bend notes by pulling along the frets; a hand-held menu panel you can dock to either controller or the board; haptics on every touch.
 - **Views**: solid, skybox or passthrough backgrounds; side-by-side 3D; phone AR and phone-viewer stereo.
-- **Performance**: the gauge button (top left, above the VR button; in XR on the left controller, above View) shows frame rate, CPU and GPU load, draw calls, triangles, resolution and cache; it never pauses anything, and stays as you left it.
+- **Performance** (`Alt+P`): the gauge button (top left, above the VR button; in XR on the left controller, above View) shows frame rate, CPU and GPU load, draw calls, triangles, resolution and cache; it never pauses anything, and starts closed.
 - **Header Label**, top middle (in XR, low in front of your chest): the view, orbit and input icons, then the instrument, key and scale.
 
 Settings and the progression persist in a cookie.
@@ -26,6 +26,8 @@ Settings and the progression persist in a cookie.
 | `I` / `Shift+I` | Next / previous instrument |
 | `K`, `S`, `T`, `E` | Cycle key, scale, tuning, echo |
 | `Enter` | Show / hide the panel |
+| `C` | Camera Tracking (a camera chosen) |
+| `Alt+P` | Performance on / off |
 
 ## Mouse and gamepad
 
@@ -43,9 +45,14 @@ A gamepad works windowed (in XR the controllers do):
 | X | Play / pause | |
 | LB / RB | Previous / next chord of the key | |
 | D-pad | ↑ ↓ rise / sink, ← → instrument | Step, ← → a slider |
+| R3 | Head Tracking / Turning: home is here | |
 | Start | Options | Close Options |
 
 With a PlayStation or Switch Pro pad in Chrome or Edge, Options → Controls → Gyro Controller and Gyro Turning let you aim by turning the pad.
+
+### Camera Tracking
+
+The webcam as a control, windowed (`src/eye/`, threejs-ui's shared files; read on this device with MediaPipe's face landmarker, never sent). Options → Controls: **Camera** picks it; **Camera Tracking** (`C`) opens its panel, with the picture, Set Home Position and the finer settings; **Head Tracking** leans the view the way your head moves from home; **Head Turning** turns it with your face, and back, on top of where the controls point it. R3 on a gamepad, or the panel, sets home.
 
 ## Develop
 

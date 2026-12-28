@@ -4,6 +4,8 @@
 // it falls back to the default.
 
 import { EFFECTS, INSTRUMENTS } from './audio.js';
+import { CAMERA_DEFAULTS, CAMERA_SLIDERS, CAMERA_TOGGLES } from './eye/options.js';
+import { AUTO } from './gamepads.js';
 import { ALTERATIONS, CHORD_MODIFIERS, CHORD_TYPES, SCALES, TUNINGS } from './music.js';
 import { BACKGROUNDS, BEATS_PER_MEASURE, BPMS, GYRO_SENSITIVITY, PLAY_ON_SELECT, QUANTIZE, STEREO_CONVERGENCE, STEREO_DEPTH, TEXT_SIZE, VIBRATION, VOLUME, XR_RESOLUTION, snapToStep } from './menu.js';
 
@@ -37,8 +39,10 @@ export const DEFAULT_SETTINGS = {
   stereoDepth: STEREO_DEPTH.default, // ...3D Depth: the 3D: SBS eyes' separation, a share of 64 mm
   stereoConvergence: STEREO_CONVERGENCE.default, // ...3D Convergence: the 3D: SBS screen's distance, metres
   orbit: 'user', // Controls → Orbit: 'user' (a drag and the right stick turn the view where you stand) or 'object' (they orbit the point looked at)
+  gamepad: AUTO, // Controls → Gamepad: the one last used, or one chosen (see gamepads.js)
   gyroTurning: false, // Controls: a gamepad's gyro turns the view (see gyro.js)
   gyroSensitivity: GYRO_SENSITIVITY.default, // ...how far, for a turn of the pad
+  ...CAMERA_DEFAULTS, // Controls: Camera Tracking's (eye/options.js)
 };
 
 // the effects in the order their sliders were once saved, as a plain list
@@ -102,8 +106,12 @@ export function loadSettings() {
     stereoDepth: onScale(saved.stereoDepth, STEREO_DEPTH) ?? d.stereoDepth,
     stereoConvergence: onScale(saved.stereoConvergence, STEREO_CONVERGENCE) ?? d.stereoConvergence,
     orbit: saved.orbit === 'object' ? 'object' : 'user',
+    gamepad: typeof saved.gamepad === 'string' ? saved.gamepad : d.gamepad,
     gyroTurning: saved.gyroTurning === true,
     gyroSensitivity: onScale(saved.gyroSensitivity, GYRO_SENSITIVITY) ?? d.gyroSensitivity,
+    camera: typeof saved.camera === 'string' ? saved.camera : d.camera,
+    ...Object.fromEntries(CAMERA_TOGGLES.map((id) => [id, saved[id] === true])),
+    ...Object.fromEntries(Object.entries(CAMERA_SLIDERS).map(([id, spec]) => [id, onScale(saved[id], spec) ?? d[id]])),
   };
 }
 
@@ -135,8 +143,10 @@ export function saveSettings(s) {
     stereoDepth: s.stereoDepth,
     stereoConvergence: s.stereoConvergence,
     orbit: s.orbit,
+    gamepad: s.gamepad,
     gyroTurning: s.gyroTurning,
     gyroSensitivity: s.gyroSensitivity,
+    ...Object.fromEntries(Object.keys(CAMERA_DEFAULTS).map((id) => [id, s[id]])),
   });
   writeCookie(COOKIE, value);
 }

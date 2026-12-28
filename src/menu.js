@@ -23,6 +23,8 @@ import {
   sameChord,
   stockChords,
 } from './music.js';
+import { CAMERA_DEFAULTS, cameraItems } from './eye/options.js';
+import { AUTO, gamepadItem, padChoices } from './gamepads.js';
 import { controlsGuide } from './controlsGuide.js';
 import { CONTROLS } from './controls.js';
 import { THEMES, themeLabel, themeOptions } from './theme.js';
@@ -176,7 +178,7 @@ export const snapToStep = (v, { min, max, step }) => Number((Math.round(Math.min
 export const CHORD_PREFIX = 'chord-';
 
 /** The dropdowns' ids. */
-export const DROPDOWNS = ['theme', 'instrument', 'quantize', 'playOnSelect', 'playOnBeat', 'scale', 'key', 'tuning', 'bpm', 'beats', 'stock', 'load', 'degree', 'alteration', 'quality', 'modifier', 'background', 'view'];
+export const DROPDOWNS = ['theme', 'gamepad', 'camera', 'instrument', 'quantize', 'playOnSelect', 'playOnBeat', 'scale', 'key', 'tuning', 'bpm', 'beats', 'stock', 'load', 'degree', 'alteration', 'quality', 'modifier', 'background', 'view'];
 
 /**
  * The choices behind each dropdown on this device, in list order. App
@@ -202,6 +204,8 @@ export function dropdownChoices(env, state) {
     // every one, in list order; null where this device can't have it
     background: BACKGROUNDS.map((b) => (backgroundUnavailable(b, env) ? null : b)),
     theme: THEMES,
+    gamepad: padChoices(env.gamepads).map((c) => (c.disabled ? null : c.value)),
+    camera: cameraChoices(state, env).map((c) => (c.disabled ? null : c.value)),
     view: VIEWS.map((v) => (viewUnavailable(v, env) ? null : v)),
   };
 }
@@ -748,6 +752,22 @@ function analyzeItems(state) {
   ];
 }
 
+/** Controls → Camera's choices, in list order: [{ value, label, icon, title, disabled }] (eye/options.js). */
+export const cameraChoices = (state, env) => cameraItems(state, env, (choices) => choices)[0].dropdown;
+
+/** A dropdown made of a shared file's choices ({ value, label, icon, title, disabled }): (choices, current) => dropdown `id`. */
+const listOf = (state, id) => (choices, current) => {
+  const made = dropdown(state, id, choices.map((c) => c.label), choices.findIndex((c) => c.value === current), choices.map((c) => c.icon), 2, true, choices.map((c) => (c.disabled ? c.title : null)));
+  made.options.forEach((option, i) => (option.title ??= choices[i].title));
+  return made;
+};
+
+/** Controls: Camera, Camera Tracking (its panel), Head Tracking and Head Turning (eye/options.js; HeadCamera.jsx). */
+function trackingItems(state, env) {
+  const inXRView = XR_VIEWS.includes(state.view);
+  return cameraItems(state, env, listOf(state, 'camera'), { recentre: 'R3', turning: 'The reticle aims with it' }).map((item) => (inXRView ? { ...item, disabled: true, dropdown: undefined, title: 'Not in XR: the headset follows your head there' } : item));
+}
+
 /**
  * The sections, in order: each one's header and the buttons it opens onto.
  * Music: the sound and the board, then the progression; a long one, which
@@ -761,7 +781,7 @@ const SECTIONS = [
     id: 'controls',
     label: 'Controls',
     icon: 'controls',
-    items: (state, env) => [orbitItem(state), ...gyroItems(state, env), { id: 'guide:controls', guide: controlsGuide(env.input ?? 'mk', CONTROLS) }],
+    items: (state, env) => [orbitItem(state), gamepadItem(state.gamepad, env.gamepads, listOf(state, 'gamepad'), XR_VIEWS.includes(state.view)), ...gyroItems(state, env), ...trackingItems(state, env), { id: 'guide:controls', guide: controlsGuide(env.input ?? 'mk', CONTROLS) }],
   },
   { id: 'display', label: 'Display', icon: 'display', items: displayItems },
   { id: 'accessibility', label: 'Accessibility', icon: 'accessibility', items: accessibilityItems },
@@ -836,8 +856,10 @@ const SAMPLE_STATE = {
   stereoDepth: STEREO_DEPTH.default,
   stereoConvergence: STEREO_CONVERGENCE.default,
   orbit: 'user',
+  gamepad: AUTO,
   gyroTurning: false,
   gyroSensitivity: GYRO_SENSITIVITY.default,
+  ...CAMERA_DEFAULTS,
 };
 export const MENU_ROWS = menuItems({ ...SAMPLE_STATE, sections: ALL_OPEN }, {}).length;
 
@@ -932,8 +954,8 @@ export function possibleLabels(env) {
           });
         }
   // the gyro's, whatever's connected (indented in Controls)
-  for (const text of ['Gyro Turning: No Gyro Found', `Gyro Sensitivity: ${percent(GYRO_SENSITIVITY.max)}`, 'Gyro Controller: No Gyro in It', 'Gyro Controller: PS4-Style Controller'])
-    rows.set(text, { row: [{ text, span: 1, icon: true, trailing: false, slider: text.startsWith('Gyro Sensitivity') }], small: false, compact: false, group: false, indent: 1 });
+  for (const text of ['Gyro Turning: No Gyro Found', `Gyro Sensitivity: ${percent(GYRO_SENSITIVITY.max)}`, 'Gyro Controller: No Gyro in It', 'Gyro Controller: PS4-Style Controller', 'Camera: Integrated Camera', 'Gamepad: Switch Pro Controller'])
+    rows.set(text, { row: [{ text, span: 1, icon: true, trailing: /^(Camera|Gamepad)/.test(text), slider: text.startsWith('Gyro Sensitivity') }], small: false, compact: false, group: false, indent: 1 });
   return [...labels, ...rows.values()];
 }
 

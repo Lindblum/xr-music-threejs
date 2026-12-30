@@ -590,13 +590,13 @@ function usePanelResize(panel, xr, key) {
 }
 
 /**
- * The Performance panel (perf.js, usePerformance.js): `panel`, the menu template's; `onSelect(id)`: its button's.
+ * The Performance panel (perf.js, usePerformance.js): `panel`, the menu template's, with `notes` ([{ text, error }]: what's gone wrong) at its foot; `onSelect(id)`: its button's.
  * It never takes the keys' focus. Beneath the View panel on the page, a panel of its own in XR (`xr`).
  */
 export function PerformancePanel({ panel, onSelect, xr = false }) {
   const element = useRef(null);
   const { size, setSize, startResize } = usePanelResize(element, xr, xr ? 'xr-music.performance-size-xr' : 'xr-music.performance-size');
-  const { toggle, open } = panel;
+  const { toggle, open, notes = [] } = panel;
   const style = open && size ? { width: size.width, maxHeight: size.height } : undefined; // (never taller than its rows)
   return (
     <aside className={`hud${open ? '' : ' collapsed'}${xr ? ' xr' : ''}`} data-panel="performance" ref={element} style={style} onMouseDown={(e) => e.preventDefault()}>
@@ -611,6 +611,11 @@ export function PerformancePanel({ panel, onSelect, xr = false }) {
           {panel.items.map((item) => (
             <Well key={item.id} rows={item.well} />
           ))}
+          {notes.map(({ text, error }) => (
+            <p key={text} className={error ? 'note error' : 'note'} role={error ? 'alert' : undefined}>
+              {text}
+            </p>
+          ))}
         </div>
       )}
       {open && <div className="hud-resize" onPointerDown={startResize} onDoubleClick={() => setSize(null)} title="Drag to resize (double-click: reset)" />}
@@ -624,7 +629,7 @@ export function PerformancePanel({ panel, onSelect, xr = false }) {
  * its buttons again); the size holds while it's closed and opened again, and
  * a panel's is kept on this device.
  */
-export function Hud({ menu, notes = [], xr = false }) {
+export function Hud({ menu, xr = false }) {
   const panel = useRef(null);
   const { size, setSize, startResize } = usePanelResize(panel, xr, xr ? XR_SIZE_KEY : null);
   // the gear, top left, opens and closes the panel; closed, the panel holds just the gear
@@ -666,11 +671,6 @@ export function Hud({ menu, notes = [], xr = false }) {
             onName={menu.onName}
             onRemoveOption={menu.onRemoveOption}
           />
-          {notes.map(({ text, error }) => (
-            <p key={text} className={error ? 'note error' : 'note'} role={error ? 'alert' : undefined}>
-              {text}
-            </p>
-          ))}
         </div>
         <div className="hud-resize" onPointerDown={startResize} onDoubleClick={() => setSize(null)} title="Drag to resize (double-click: reset)" />
       </aside>

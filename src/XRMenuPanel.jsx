@@ -21,11 +21,11 @@ export function XRMenuPanel({ menu, performance, overlay, stickBusy, groupRef, .
     <DomPanel overlay={overlay} stickBusy={stickBusy} onSource={(h) => (hand.current = h)} groupRef={groupRef} {...groupProps}>
       {performance ? (
         <div className="panel-column">
-          <Hud menu={panelMenu} notes={menu.notes} xr />
+          <Hud menu={panelMenu} xr />
           <PerformancePanel panel={performance} onSelect={menu.onSelect} xr />
         </div>
       ) : (
-        <Hud menu={panelMenu} notes={menu.notes} xr />
+        <Hud menu={panelMenu} xr />
       )}
     </DomPanel>
   );

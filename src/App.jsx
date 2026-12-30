@@ -493,7 +493,7 @@ const getSessionMode = () => store.getState().mode ?? null;
  * belongs to it, not to the AR session (no XR select), and `pressing` says
  * a finger is on it, so gaze play doesn't take it for one held on the view.
  */
-function ScreenMenu({ menu, notes, pressing, viewToggle, performance }) {
+function ScreenMenu({ menu, pressing, viewToggle, performance }) {
   const layer = useRef(null);
   useEffect(() => {
     const el = layer.current;
@@ -510,7 +510,7 @@ function ScreenMenu({ menu, notes, pressing, viewToggle, performance }) {
   }, [pressing]);
   return (
     <div ref={layer} className="hud-stack" onPointerDown={() => (pressing.current = true)}>
-      <Hud menu={menu} notes={notes} />
+      <Hud menu={menu} />
       <PerformancePanel panel={performance} onSelect={menu.onSelect} />
       {viewToggle && <ViewPanel {...viewToggle} />}
     </div>
@@ -903,14 +903,14 @@ export default function App() {
   // what the gamepad does in the scene, besides moving and playing (Gamepad.jsx)
   const padActions = { togglePlay: player.toggle, stop: player.stop, nextInstrument: actions.nextInstrument };
   const cameraTrouble = tracking.open ? null : tracking.error || tracking.cameraError; // (its panel, open, says it itself)
-  // what's gone wrong, at the foot of the menu (threejs-ui README, Errors)
+  // what's gone wrong, at the foot of the Performance panel (threejs-ui README, Errors), in XR too
   const notes = [
     state.saveError && { text: state.saveError, error: true },
     sample === 'error' && { text: `Couldn't load ${state.instrument}.`, error: true },
     error && { text: error, error: true },
     cameraTrouble && { text: `Camera: ${cameraTrouble}`, error: true },
   ].filter(Boolean);
-  menu.notes = notes; // (the XR panel shows them too)
+  const perfPanel = { ...perfMenu.panel, notes };
   // the Header Label: the instrument, then the key and scale
   const header = { view: VIEW_ICONS[view], parts: [state.instrument, `${NOTE_NAMES[state.key]} ${state.scale.name}`] };
 
@@ -930,7 +930,7 @@ export default function App() {
             onEffectSwitch={pressEffectSwitch}
             state={{ ...state, view, stereo: phoneStereo, handheld, passthrough: state.background === 'passthrough' }}
             menu={menu}
-            performance={perfMenu.panel}
+            performance={perfPanel}
             header={header}
             onExitXR={() => selectView('normal')}
             phone={phone}
@@ -963,8 +963,8 @@ export default function App() {
       {/* (the windowed 3D views draw it in the scene instead, for both eyes: see Scene.jsx) */}
       {((!inXR && !STEREO_VIEWS.includes(view)) || screenMenu) &&
         (sessionActive
-          ? createPortal(<ScreenMenu menu={menu} notes={notes} pressing={menuPressed} viewToggle={viewToggle} performance={perfMenu.panel} />, store.getState().domOverlayRoot)
-          : <ScreenMenu menu={menu} notes={notes} pressing={menuPressed} viewToggle={viewToggle} performance={perfMenu.panel} />)}
+          ? createPortal(<ScreenMenu menu={menu} pressing={menuPressed} viewToggle={viewToggle} performance={perfPanel} />, store.getState().domOverlayRoot)
+          : <ScreenMenu menu={menu} pressing={menuPressed} viewToggle={viewToggle} performance={perfPanel} />)}
     </>
   );
 }

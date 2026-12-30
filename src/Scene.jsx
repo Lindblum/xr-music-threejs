@@ -193,7 +193,7 @@ const suspendDock = (dock) => {
   if (dock.to === 'left' || dock.to === 'right' || dock.to === 'mouth') Object.assign(dock, { to: null, placed: false, rejoin: dock.to });
 };
 
-const SKY_URL = `${import.meta.env.BASE_URL}img/skybox.jpg`;
+const SKY_URL = `${import.meta.env.BASE_URL}img/space.jpg`;
 
 /** Renders `fallback` if a child throws, e.g. a texture that failed to download. */
 class AssetBoundary extends Component {

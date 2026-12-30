@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 /**
- * A box `w` × `h` × `d` with its edges and corners cut off by `bevel` (a flat 45° chamfer, its
- * shading crisp). Its material groups are BoxGeometry's (+x, -x, +y, -y, +z the front, -z), so the
+ * A box `w` × `h` × `d` with its edges and corners cut off by `bevel` (a 45° chamfer,
+ * shaded smooth: it rounds from one face to the next, the faces themselves flat). Its material groups are BoxGeometry's (+x, -x, +y, -y, +z the front, -z), so the
  * same material arrays work; the bevels take group 0's (the sides'). Each face's UVs span its flat
  * part, so a label on the front shows whole, inside the bevels.
  */
@@ -52,6 +52,7 @@ export function bevelBoxGeometry(w, h, d, bevel) {
       }
 
   const positions = [];
+  const normals = [];
   const uvs = [];
   const geometry = new THREE.BufferGeometry();
   let start = 0;
@@ -70,6 +71,8 @@ export function bevelBoxGeometry(w, h, d, bevel) {
       if (_n.x * centroid[0] + _n.y * centroid[1] + _n.z * centroid[2] < 0) [p1, p2] = [p2, p1];
       for (const p of [p0, p1, p2]) {
         positions.push(...p);
+        // every vertex is a corner of one face's flat part: that face's normal, so the bevels blend between them
+        normals.push(...p.map((v, i) => (Math.abs(v) === half[i] ? Math.sign(v) : 0)));
         // BoxGeometry's orientation per face, over its flat part (0..1); the bevels' are unused
         const [u, v] = faceUv(axis, sign, p, inner);
         uvs.push(u, v);
@@ -80,8 +83,8 @@ export function bevelBoxGeometry(w, h, d, bevel) {
     start += count;
   });
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.computeVertexNormals(); // (unindexed: flat, each triangle its own)
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   return geometry;

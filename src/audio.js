@@ -698,7 +698,7 @@ export function playClick(kind) {
   }
 }
 
-const STRUM = 0.025; // seconds between a strummed chord's notes, low to high
+export const STRUM = 0.025; // seconds between a strummed chord's notes, low to high
 const CHORD_HOLD = 1; // seconds a strummed chord's synth notes sound
 
 let chordTimers = [];

@@ -109,16 +109,18 @@ function StereoMenu({ menu, performance, full, depth, convergence }) {
   );
 }
 
+const MOUSE_BUTTONS = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN }; // the orbit controls'; the right button is MouseLook's
 const MOUSE_LOOK_TURN = Math.PI / 2; // radians a drag the view's height turns it
 
 /**
- * Windowed, a left-drag (or one finger's) turns the view where the camera stands, as the gamepad's
+ * Windowed, a right-drag turns the view where the camera stands, whatever Orbit is set to, and so does a
+ * left-drag (or one finger's) unless Orbit is Object (`object`: those are the orbit controls'), as the gamepad's
  * right stick does (Gamepad.jsx's look), and the same way: dragged right, the view turns right; up,
  * it looks up. A finger drags the scene round instead (it follows the finger). A drag the view's
  * height turns it a quarter turn (MOUSE_LOOK_TURN). Not while the orbit controls are off (a strum
- * across the notes, the pointer on the 3D views' panel); the wheel and right-drag still zoom and pan.
+ * across the notes, the pointer on the 3D views' panel); the wheel and middle-drag still zoom and pan.
  */
-function MouseLook() {
+function MouseLook({ object }) {
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls);
@@ -127,7 +129,8 @@ function MouseLook() {
     const el = gl.domElement;
     const down = new Map(); // pointer id -> where it last was
     const onDown = (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const right = e.pointerType === 'mouse' && e.button === 2;
+      if (!right && (object || e.button !== 0)) return;
       down.set(e.pointerId, { x: e.clientX, y: e.clientY });
     };
     const onMove = (e) => {
@@ -157,7 +160,7 @@ function MouseLook() {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [gl, camera, controls]);
+  }, [gl, camera, controls, object]);
   return null;
 }
 
@@ -717,7 +720,9 @@ export default function Scene({
         chordFrame={chordFrame}
         chart={chart}
         selectedChord={selectedChord}
+        cells={cells}
         press={press}
+        touch={touch}
         onChord={onChord}
         actions={padActions}
       />
@@ -726,10 +731,10 @@ export default function Scene({
         <CardboardRig split={state.stereo} />
       ) : (
         <IfInSessionMode deny={['immersive-vr', 'immersive-ar']}>
-          {/* Controls → Orbit: User, its own orbit off, a drag turns the view in place instead (MouseLook); Object, it orbits the point looked at */}
-          <OrbitControls makeDefault target={ORBIT_TARGET} enableDamping enableRotate={state.orbit === 'object'} minDistance={0.3} maxDistance={8} />
+          {/* Controls → Orbit: User, its own orbit off, a drag turns the view in place instead (MouseLook); Object, it orbits the point looked at. A right-drag turns the view in place in both; middle-drag pans */}
+          <OrbitControls makeDefault target={ORBIT_TARGET} enableDamping enableRotate={state.orbit === 'object'} mouseButtons={MOUSE_BUTTONS} minDistance={0.3} maxDistance={8} />
           <SmoothDolly />
-          {state.orbit !== 'object' && <MouseLook />}
+          <MouseLook object={state.orbit === 'object'} />
           <HeadCamera tracking={tracking} settings={state} enabled={!immersive} />
         </IfInSessionMode>
       )}

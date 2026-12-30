@@ -11,6 +11,7 @@ import { headerIcons } from './headerLabel.js';
 import { HeaderLabel } from './HeaderLabel.jsx';
 import { PERFORMANCE_TOGGLE, setPerf } from './perf.js';
 import { usePerformance } from './usePerformance.js';
+import { VSync } from './VSync.jsx';
 import { getLastInput, subscribeLastInput, watchXRInput } from './controlsGuide.js';
 import { PHONE_AR_SESSION_INIT } from './PhoneStereo.jsx';
 import { CardboardOverlay, canUseCardboard, enterCardboard, exitCardboard } from './Cardboard.jsx';
@@ -162,6 +163,7 @@ function useMusicState() {
   }, [textSizeDragged != null, commitTextSize]); // eslint-disable-line react-hooks/exhaustive-deps
   const [vibration, setVibrationAmount] = useState(saved.vibration); // ...the controllers' haptics (see Touch.jsx)
   const [controllerGuide, setControllerGuide] = useState(saved.controllerGuide); // ...XR labels on the controllers' buttons
+  const [vsync, setVSync] = useState(saved.vsync); // Display: frames paced by the display (see VSync.jsx)
   const [xrResolution, setXrResolution] = useState(saved.xrResolution); // Display: the headset's framebuffer scale
   const [stereoDepth, setStereoDepth] = useState(saved.stereoDepth); // ...3D Depth (3D: SBS)
   const [stereoConvergence, setStereoConvergence] = useState(saved.stereoConvergence); // ...3D Convergence, metres
@@ -190,9 +192,9 @@ function useMusicState() {
   // the FilterFrame's sliders, effect id -> 0..1: they move every frame while dragged, so they're no state (see SideFrames.jsx)
   const effectAmounts = useRef(saved.effectAmounts);
   const latest = useRef(null); // the settings as they are now, for saving the sliders with
-  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, orbit, gamepad, gyroTurning, gyroSensitivity, ...camera };
+  latest.current = { instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, savedProgressions, volume, textSize, vibration, controllerGuide, vsync, xrResolution, stereoDepth, stereoConvergence, orbit, gamepad, gyroTurning, gyroSensitivity, ...camera };
   const save = useCallback(() => saveSettings({ ...latest.current, effectAmounts: effectAmounts.current }), []);
-  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, xrResolution, stereoDepth, stereoConvergence, orbit, gamepad, gyroTurning, gyroSensitivity, camera]);
+  useEffect(save, [save, instrument, scale, key, tuning, quantize, effects, background, velocity, noteTouch, playOnSelect, playOnBeat, bpm, beatsPerMeasure, progression, draft, volume, textSize, vibration, controllerGuide, vsync, xrResolution, stereoDepth, stereoConvergence, orbit, gamepad, gyroTurning, gyroSensitivity, camera]);
   // a slider moved: heard at once, and saved once it's been still a moment
   const saveTimer = useRef(null);
   const slideEffect = useCallback(
@@ -223,6 +225,7 @@ function useMusicState() {
       /** Music → Chord / Scale / Off-scale Notes: `key` 'chord' | 'scale' | 'off' sounding at a touch, or not. */
       toggleNoteTouch: (key) => setNoteTouch((t) => ({ ...t, [key]: !t[key] })),
       toggleControllerGuide: () => setControllerGuide((v) => !v),
+      toggleVSync: () => setVSync((v) => !v),
       toggleOrbit: () => setOrbit((v) => (v === 'object' ? 'user' : 'object')),
       setGamepad,
       toggleGyroTurning: () => setGyroTurning((v) => !v),
@@ -371,6 +374,7 @@ function useMusicState() {
     textSizeDragged,
     vibration,
     controllerGuide,
+    vsync,
     xrResolution,
     stereoDepth,
     stereoConvergence,
@@ -389,17 +393,20 @@ function useKeyboard(actions, player) {
       Space: player.toggle,
       KeyP: player.toggle,
       Escape: player.stop,
+      Enter: actions.toggleMenu,
+      NumpadEnter: actions.toggleMenu,
+    };
+    // with Alt, the options (S alone strums: Gamepad.jsx)
+    const altKeymap = {
       KeyI: actions.nextInstrument,
       KeyS: actions.nextScale,
       KeyK: actions.nextKey,
       KeyT: actions.nextTuning,
       KeyE: actions.toggleEcho,
-      Enter: actions.toggleMenu,
-      NumpadEnter: actions.toggleMenu,
     };
     const onKey = (e) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea')) return;
-      const action = keymap[e.code];
+      if (e.repeat || e.ctrlKey || e.metaKey || e.target.closest?.('input, select, textarea')) return;
+      const action = (e.altKey ? altKeymap : keymap)[e.code];
       if (!action) return;
       e.preventDefault();
       action(e.shiftKey ? -1 : 1);
@@ -512,7 +519,7 @@ function ScreenMenu({ menu, notes, pressing, viewToggle, performance }) {
 
 export default function App() {
   const [state, actions, { effectAmounts, slideEffect }] = useMusicState();
-  const perfMenu = usePerformance('xr-music');
+  const perfMenu = usePerformance('xr-music', { vsync: state.vsync });
   const [theme, setTheme] = useTheme('xr-music'); // Options → Display → Theme
   const player = useProgression(state.progression, state.bpm, state.beatsPerMeasure);
   useKeyboard(actions, player);
@@ -787,6 +794,7 @@ export default function App() {
     else if (id === 'velocity') actions.toggleVelocity();
     else if (NOTE_TOUCH.some((t) => t.id === id)) actions.toggleNoteTouch(NOTE_TOUCH.find((t) => t.id === id).key);
     else if (id === 'controllerGuide') actions.toggleControllerGuide();
+    else if (id === 'vsync') actions.toggleVSync();
     else if (id === 'orbit') actions.toggleOrbit();
     else if (id === 'gyroTurning') actions.toggleGyroTurning();
     else if (CAMERA_TOGGLES.includes(id)) actions.setCamera({ [id]: !state[id] });
@@ -910,6 +918,7 @@ export default function App() {
     <>
       <Canvas flat dpr={[1, 2]} events={sideBySideEvents} camera={{ position: [-0.5, 1.4, 2.4], fov: 50, near: 0.05, far: 200 }} onCreated={({ gl }) => setPerf({ renderer: gl })}>
         <XR store={store}>
+          <VSync vsync={state.vsync} />
           <Scene
             cells={cells}
             chord={chordTones}

@@ -23,15 +23,16 @@ Settings and the progression persist in a cookie.
 | --- | --- |
 | `Space` / `P` | Play / pause progression |
 | `Esc` | Stop |
-| `I` / `Shift+I` | Next / previous instrument |
-| `K`, `S`, `T`, `E` | Cycle key, scale, tuning, echo |
+| `S` | Strum: on each row, the first bright (touch-to-play) note at or above the cursor's column |
+| `Alt+I` / `Alt+Shift+I` | Next / previous instrument |
+| `Alt+K`, `Alt+S`, `Alt+T`, `Alt+E` | Cycle key, scale, tuning, echo |
 | `Enter` | Show / hide the panel |
 | `Alt+C` | Camera Tracking (a camera chosen) |
 | `Alt+P` | Performance on / off |
 
 ## Mouse and gamepad
 
-Drag the mouse (or one finger) on empty space to look round, turning in place; drag across notes to strum. Right-drag pans, the wheel zooms.
+Drag the mouse (or one finger) on empty space to look round, turning in place; drag across notes to strum. Right-drag looks round too, over the notes as well (and with Orbit: Object); middle-drag pans, the wheel zooms.
 
 A gamepad works windowed (in XR the controllers do):
 
@@ -43,6 +44,7 @@ A gamepad works windowed (in XR the controllers do):
 | RT | Play, as hard as it's pulled | |
 | B | Stop | Back a level / out |
 | X | Play / pause | |
+| Y / Triangle | Strum: on each row, the first bright (touch-to-play) note at or above the column under the reticle (or the mouse's cursor, if that was last in use) | |
 | LB / RB | Previous / next chord of the key | |
 | D-pad | ↑ ↓ rise / sink, ← → instrument | Step, ← → a slider |
 | R3 | Head Tracking / Turning: home is here | |

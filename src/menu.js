@@ -217,7 +217,7 @@ function instrumentItems(state) {
       id: 'instrument',
       label: `Sample: ${state.instrument}`,
       icon: instrumentIcon(state.instrument),
-      title: 'Shortcut: I',
+      title: 'Shortcut: Alt+I',
       // four to a row, each with its icon: no room for a check mark too
       dropdown: dropdown(state, 'instrument', INSTRUMENTS, INSTRUMENTS.indexOf(state.instrument), INSTRUMENTS.map(instrumentIcon), 4, false),
     },
@@ -249,7 +249,7 @@ function instrumentItems(state) {
       id: 'tuning',
       label: `Tuning: ${state.tuning.name}`,
       icon: 'tuning',
-      title: 'Shortcut: T',
+      title: 'Shortcut: Alt+T',
       dropdown: dropdown(state, 'tuning', TUNINGS.map((t) => t.name), TUNINGS.indexOf(state.tuning)),
     },
     // which notes sound at a touch (a hand, a pick, the gaze, the mouse passing over: no trigger or click) and show bright
@@ -364,7 +364,7 @@ function progressionItems(state) {
       id: 'key',
       label: `Key: ${NOTE_NAMES[state.key]}`,
       icon: 'key',
-      title: 'Shortcut: K (Shift+K goes down)',
+      title: 'Shortcut: Alt+K (Alt+Shift+K goes down)',
       ...keyScale,
       dropdown: dropdown(state, 'key', NOTE_NAMES, state.key, undefined, 4),
     },
@@ -372,7 +372,7 @@ function progressionItems(state) {
       id: 'scale',
       label: `Scale: ${state.scale.name}`,
       icon: 'scale',
-      title: 'Shortcut: S (1–9 choose the chord on that degree, Shift+1–9 its 7th)',
+      title: 'Shortcut: Alt+S (1–9 choose the chord on that degree, Shift+1–9 its 7th)',
       ...keyScale,
       dropdown: dropdown(state, 'scale', SCALES.map((sc) => sc.name), SCALES.indexOf(state.scale)),
     },
@@ -574,6 +574,12 @@ function displayItems(state, env) {
       ),
     },
     {
+      id: 'vsync',
+      label: `VSync: ${state.vsync ? 'On' : 'Off'}`,
+      icon: state.vsync ? 'vsyncOn' : 'vsyncOff',
+      title: "Frames in step with the display (off: as many as get done, outside XR)",
+    },
+    {
       id: 'xrResolution',
       // (a session's is fixed when it starts: in one, a new value takes when the slider's let go, restarting it)
       label: `XR Resolution: ${percent(state.xrResolution)}${state.xrResolutionActive != null && state.xrResolution !== state.xrResolutionActive ? ' (on release)' : ''}`,
@@ -591,7 +597,7 @@ function displayItems(state, env) {
 const percent = (v) => `${Math.round(v * 100)}%`;
 
 /**
- * The Accessibility section, as grid-game-threejs's: Volume, Text Size and Vibration
+ * The Accessibility section, as grid-game-threejs's: Volume, Vibration and Text Size
  * (sliders), and XR Control Guides (XR: labels beside each controller's
  * buttons saying what they do now).
  */
@@ -605,18 +611,18 @@ function accessibilityItems(state) {
       slider: { ...VOLUME, value: state.volume },
     },
     {
-      id: 'textSize',
-      label: `Text Size: ${percent(state.textSize)}`,
-      icon: 'textSize',
-      title: "The panels' text and icons, on the page and in XR",
-      slider: { ...TEXT_SIZE, value: state.textSize },
-    },
-    {
       id: 'vibration',
       label: `Vibration: ${state.vibration > 0 ? percent(state.vibration) : 'Off'}`,
       icon: state.vibration > 0 ? 'vibrationOn' : 'vibrationOff',
       title: "How strongly the XR controllers buzz (100%: as made)",
       slider: { ...VIBRATION, value: state.vibration },
+    },
+    {
+      id: 'textSize',
+      label: `Text Size: ${percent(state.textSize)}`,
+      icon: 'textSize',
+      title: "The panels' text and icons, on the page and in XR",
+      slider: { ...TEXT_SIZE, value: state.textSize },
     },
     {
       id: 'controllerGuide',
@@ -638,7 +644,7 @@ function orbitItem(state) {
     title: inXRView
       ? 'Not in XR'
       : state.orbit === 'object'
-        ? 'A drag and the right stick orbit round the point you look at'
+        ? 'A drag and the right stick orbit round the point you look at (a right-drag turns the view where you stand)'
         : 'A drag and the right stick turn the view where you stand',
   };
 }
@@ -851,6 +857,7 @@ const SAMPLE_STATE = {
   textSize: TEXT_SIZE.default,
   vibration: VIBRATION.default,
   controllerGuide: false,
+  vsync: true,
   xrResolution: XR_RESOLUTION.default,
   xrResolutionActive: null,
   stereoDepth: STEREO_DEPTH.default,
@@ -891,6 +898,7 @@ export function possibleLabels(env) {
     { velocity: true },
     { noteTouch: { chord: false, scale: false, off: true } },
     { controllerGuide: true },
+    { vsync: false },
     { volume: VOLUME.min },
     { volume: VOLUME.max },
     { textSize: TEXT_SIZE.min },

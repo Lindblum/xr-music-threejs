@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { FRETS, SPACING } from './Fretboard.jsx';
 import { MENU_TOGGLE, focusRows, snapToStep } from './menu.js';
+import { STRUM } from './audio.js';
 import { sameChord } from './music.js';
 import { PERFORMANCE_TOGGLE } from './perf.js';
 import { playTick } from './sound.js';
@@ -23,8 +25,12 @@ import { getLastInput } from './controlsGuide.js';
 //   stopped). A or RT on a ChordFrame chord chooses it, as a click does. Without them, the reticle
 //   touching a touch-to-play note (Options → Music's Chord / Scale / Off-scale Notes, shown bright)
 //   sounds it, as the mouse's hover and the gaze do; the others need A or RT.
+// - Y strums the board from the column aimed at: on each row, low to high, the first touch-to-play note
+//   at that column or above it (a row with none is left out). The reticle aims it, or the mouse's cursor
+//   if that was what was last in use (the ring then shown there), till the pad's used for something else.
+//   The S key does the same, windowed, gamepad or not.
 // - LB / RB: the chord of the key before / after the one raised (the ChordFrame's, in turn).
-// - The D-pad's left / right: the instrument before / after (I, Shift+I).
+// - The D-pad's left / right: the instrument before / after (Alt + I, Alt + Shift + I).
 // - X: Play / pause; B: Stop (Space / P, Esc).
 // - Controls → Gyro Turning: turning the pad itself turns and tilts the view as the right stick looks
 //   round (gyro.js, gyroUse), so the reticle aims with it; not while the pad's in the panel.
@@ -51,7 +57,9 @@ const RETICLE_IDLE = '#ffffff';
 const RETICLE_ON = '#5aa0ff'; // over a note or a chord: the sliders' blue
 // the standard mapping's buttons
 const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, view: 8, start: 9, L3: 10, R3: 11, up: 12, down: 13, left: 14, right: 15 };
-const EDGES = ['A', 'B', 'X', 'LB', 'RB', 'L3', 'R3', 'start', 'left', 'right']; // the buttons read by their press
+const STRUM_HOLD = 1; // seconds a strum's synth notes sound at least; longer while Y (or S) is held
+const STRUM_SETTLE = 0.1; // seconds for its cubes to be still again
+const EDGES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'L3', 'R3', 'start', 'left', 'right']; // the buttons read by their press
 
 /** Controls → Gyro Turning, as App.jsx last drew it: { on (and a gyro found, windowed), sensitivity }. */
 export const gyroUse = { on: false, sensitivity: 1 };
@@ -143,6 +151,8 @@ const _move = new THREE.Vector3();
 const _centre = new THREE.Vector2(0, 0);
 const _dir = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
+const _ray = new THREE.Ray();
+const _inverse = new THREE.Matrix4();
 
 /** The way the camera faces, level, and its right: into `_forward`, `_right`. */
 function levelAxes(camera) {
@@ -203,13 +213,14 @@ function find(rows, id) {
  * The gamepad, windowed (`enabled`). `menu`: the options panel's model (App.jsx's: items, open,
  * onSelect, onSlide); `dim`: the window dimmed while it has the focus (the page's panel, not the 3D
  * views'). `board`, `chordFrame`: the Fretboard's and the ChordFrame's groups, aimed at; `press(source,
- * index | null, velocity)` sounds a note (Scene's useTouches); `onChord(chord)` chooses one; `chart`
+ * index | null, velocity)` sounds a note, `touch(source, indices)` several (Scene's useTouches), on the board's `cells`; `onChord(chord)` chooses one; `chart`
  * and `selectedChord`, the key's chords and the one raised, for LB / RB. `actions`: { togglePlay, stop,
  * nextInstrument(step) }.
  */
-export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, selectedChord, press, onChord, actions }) {
+export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, selectedChord, cells, press, touch, onChord, actions }) {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls);
+  const pointer = useThree((s) => s.pointer);
   const reticle = useRef(null);
   const reticleMaterial = useRef(null);
   const was = useRef({}); // the buttons last frame
@@ -220,6 +231,10 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
   const touched = useRef(null); // the note the reticle's touching and sounding, unpressed (a touch-to-play note: Music's Chord / Scale / Off-scale Notes)
   const sprint = useRef(null); // L3 pressed: twice as fast until the left stick rests ({ moved: since L3 })
   const trigger = useRef({ last: 0, struck: false }); // RT's pull last frame, and whether it's struck since it was let go
+  const aimer = useRef('pad'); // what aims Y's strum: 'pad' (the reticle) or 'mouse' (its cursor)
+  const strum = useRef(null); // the strum sounding: { indices, timers, until (performance.now(): it sounds till then at least) }
+  const settling = useRef(null); // the last strum's cubes, just let go: { indices, until }
+  const strumKey = useRef(false); // S held
   const latest = useRef(null);
   latest.current = { menu, chart, selectedChord, press, onChord, actions };
   padMenu.dim = dim;
@@ -264,17 +279,89 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
   };
   useEffect(() => () => release(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** What's under the reticle: { note (its index), chord, distance } or null. */
-  const aimed = () => {
+  /** The strum's notes let go, those still to come dropped. */
+  const endStrum = () => {
+    if (!strum.current) return;
+    strum.current.timers.forEach(clearTimeout);
+    settling.current = { indices: strum.current.indices, until: performance.now() + STRUM_SETTLE * 1000 };
+    strum.current = null;
+    touch('strum', []);
+  };
+  useEffect(() => endStrum, [cells, touch]); // eslint-disable-line react-hooks/exhaustive-deps -- (another board: its notes aren't these)
+
+  /** Strums each row's first touch-to-play note at `column` or above, the lowest row first. */
+  const startStrum = (column) => {
+    endStrum();
+    const indices = [];
+    for (let row = 0; row < cells.length; row += FRETS) {
+      for (let i = row + column; i < row + FRETS; i++) {
+        if (!playableAt(i)) continue;
+        indices.push(i);
+        break;
+      }
+    }
+    if (!indices.length) return;
+    strum.current = {
+      indices,
+      timers: indices.map((_, k) => setTimeout(() => touch('strum', indices.slice(0, k + 1)), k * STRUM * 1000)),
+      until: performance.now() + STRUM_HOLD * 1000,
+    };
+  };
+
+  /** Strums from the column aimed at (by the reticle, or the mouse's cursor), if any. */
+  const strumAimed = () => {
+    const column = columnAt(aimer.current === 'mouse' ? pointer : _centre);
+    if (column != null) startStrum(column);
+  };
+  latest.current.strumAimed = strumAimed;
+
+  // S strums, as Y does
+  useEffect(() => {
+    if (!enabled) return;
+    const onDown = (e) => {
+      if (e.code !== 'KeyS' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.target.closest?.('input, select, textarea')) return;
+      e.preventDefault();
+      strumKey.current = true;
+      latest.current.strumAimed();
+    };
+    const onUp = (e) => e.code === 'KeyS' && (strumKey.current = false);
+    const onBlur = () => (strumKey.current = false);
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      strumKey.current = false;
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [enabled]);
+
+  /** What's under the reticle, or at `point` of the view: { note (its index), chord, distance } or null. */
+  const aimed = (point = _centre) => {
     const notes = board.current?.getObjectByName('Notes');
     const nodes = chordFrame.current?.getObjectByName('ChordNodes');
     const targets = [...(notes?.children ?? []), ...(nodes?.children ?? [])];
     if (!targets.length) return null;
-    raycaster.setFromCamera(_centre, camera);
+    raycaster.setFromCamera(point, camera);
     const hit = raycaster.intersectObjects(targets, false)[0];
     if (!hit) return null;
     if (hit.object.parent === notes) return { note: notes.children.indexOf(hit.object), distance: hit.distance };
     return { chord: hit.object.userData.chord, distance: hit.distance };
+  };
+
+  /** The board's column at `point` of the view: of the note there, or between notes, of the board behind; null off it. */
+  const columnAt = (point) => {
+    const hit = aimed(point);
+    if (hit) return hit.note != null ? hit.note % FRETS : null;
+    if (!board.current) return null;
+    raycaster.setFromCamera(point, camera);
+    _ray.copy(raycaster.ray).applyMatrix4(_inverse.copy(board.current.matrixWorld).invert());
+    const t = -_ray.origin.z / _ray.direction.z;
+    if (!(t > 0) || !Number.isFinite(t)) return null;
+    const x = (_ray.origin.x + t * _ray.direction.x) / SPACING + FRETS / 2;
+    const y = (_ray.origin.y + t * _ray.direction.y) / SPACING + cells.length / FRETS / 2;
+    return x >= 0 && x < FRETS && y >= 0 && y < cells.length / FRETS ? Math.floor(x) : null;
   };
 
   /** Whether a touch sounds the board's note `index` (Fretboard's userData.playable). */
@@ -296,18 +383,28 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
       });
     }
     // the reticle: shown while the gamepad's in use in the scene, at what it's over (or a little way off), always the same size on the screen
-    const showReticle = enabled && !menuFocused() && getLastInput() === 'pad';
+    // (the mouse last in use, and the pad since only for Y: the ring's at the cursor, whose arrow is hidden)
+    if (getLastInput() !== 'pad') aimer.current = 'mouse';
+    else if (gyroUse.on || (pad && (pad.ls.x || pad.ls.y || pad.rs.x || pad.rs.y || Object.keys(BUTTON).some((b) => b !== 'Y' && pad[b])))) aimer.current = 'pad';
+    const padInUse = enabled && !menuFocused() && getLastInput() === 'pad';
+    const showReticle = padInUse && aimer.current === 'pad';
+    const showCursor = padInUse && !showReticle;
     const aim = showReticle || held.current ? aimed() : null;
+    if (strum.current && !strumKey.current && !(pad?.Y && !menuFocused()) && performance.now() >= strum.current.until) endStrum();
     const r = reticle.current;
     if (r) {
-      r.visible = showReticle;
-      if (showReticle) {
-        const distance = aim?.distance ?? RETICLE_DISTANCE;
-        camera.getWorldDirection(_dir);
+      r.visible = padInUse;
+      if (padInUse) {
+        const over = showCursor ? aimed(state.pointer) : aim;
+        const distance = over?.distance ?? RETICLE_DISTANCE;
+        if (showCursor) {
+          raycaster.setFromCamera(state.pointer, camera);
+          _dir.copy(raycaster.ray.direction);
+        } else camera.getWorldDirection(_dir);
         r.position.copy(camera.position).addScaledVector(_dir, distance);
         r.quaternion.copy(camera.quaternion);
         r.scale.setScalar(distance * RETICLE_SIZE);
-        reticleMaterial.current?.color.set(aim ? RETICLE_ON : RETICLE_IDLE);
+        reticleMaterial.current?.color.set(over ? RETICLE_ON : RETICLE_IDLE);
       }
     }
     if (!pad) {
@@ -436,6 +533,9 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
         } else release();
       }
 
+      // Y: the board strummed from the column aimed at
+      if (pressedNow('Y')) strumAimed();
+
       // LB / RB: the key's chord before / after the one raised
       if (pressedNow('LB') || pressedNow('RB')) {
         const rows = chart.filter((row) => row.triad);
@@ -478,7 +578,10 @@ export function GamepadControls({ enabled, dim, menu, board, chordFrame, chart, 
     }
     // the reticle touching a touch-to-play note sounds it, as the mouse's hover and the gaze do (unless A / RT's playing)
     if (!held.current) {
-      const note = showReticle && aim?.note != null && playableAt(aim.note) ? aim.note : null;
+      let note = showReticle && aim?.note != null && playableAt(aim.note) ? aim.note : null;
+      // (a strummed cube shivers, its edge in and out of a reticle beside it: not struck again and again)
+      const shivering = strum.current ?? (performance.now() < settling.current?.until ? settling.current : null);
+      if (note !== touched.current && shivering?.indices.includes(note)) note = null;
       if (note !== touched.current) {
         press('pad', note);
         touched.current = note;

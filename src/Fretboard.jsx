@@ -241,7 +241,7 @@ export function Fretboard({ boardRef, cells, chord, noteTouch = NOTE_TOUCH_DEFAU
             }}
             onPointerOut={() => hoverEnabled && mouseNote(touches) === i && onHover(null)}
             onPointerDown={(e) => {
-              if (!hoverEnabled) return;
+              if (!hoverEnabled || e.button > 0) return; // (the right and middle buttons' drags move the view)
               e.stopPropagation();
               startStrum();
               onHover(null); // a click strikes the note again, at full velocity
@@ -254,7 +254,7 @@ export function Fretboard({ boardRef, cells, chord, noteTouch = NOTE_TOUCH_DEFAU
       <mesh
         position-z={-CUBE}
         onPointerDown={(e) => {
-          if (!hoverEnabled) return;
+          if (!hoverEnabled || e.button > 0) return;
           e.stopPropagation();
           startStrum();
         }}

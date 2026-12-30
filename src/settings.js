@@ -35,6 +35,7 @@ export const DEFAULT_SETTINGS = {
   textSize: TEXT_SIZE.default, // ...the panels' text and icons, a multiplier
   vibration: VIBRATION.default, // ...the controllers' haptics, 0 (off) to 2
   controllerGuide: false, // ...XR labels on the controllers' buttons
+  vsync: true, // Display: frames paced by the display (off: as fast as they're drawn)
   xrResolution: XR_RESOLUTION.default, // Display: the headset's framebuffer scale
   stereoDepth: STEREO_DEPTH.default, // ...3D Depth: the 3D: SBS eyes' separation, a share of 64 mm
   stereoConvergence: STEREO_CONVERGENCE.default, // ...3D Convergence: the 3D: SBS screen's distance, metres
@@ -102,6 +103,7 @@ export function loadSettings() {
     textSize: onScale(saved.textSize, TEXT_SIZE) ?? d.textSize,
     vibration: onScale(saved.vibration, VIBRATION) ?? d.vibration,
     controllerGuide: Boolean(saved.controllerGuide),
+    vsync: saved.vsync !== false,
     xrResolution: onScale(saved.xrResolution, XR_RESOLUTION) ?? d.xrResolution,
     stereoDepth: onScale(saved.stereoDepth, STEREO_DEPTH) ?? d.stereoDepth,
     stereoConvergence: onScale(saved.stereoConvergence, STEREO_CONVERGENCE) ?? d.stereoConvergence,
@@ -139,6 +141,7 @@ export function saveSettings(s) {
     textSize: s.textSize,
     vibration: s.vibration,
     controllerGuide: s.controllerGuide,
+    vsync: s.vsync,
     xrResolution: s.xrResolution,
     stereoDepth: s.stereoDepth,
     stereoConvergence: s.stereoConvergence,

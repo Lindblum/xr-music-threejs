@@ -214,6 +214,20 @@ const about = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="non
 <path d="M12 11.1v5.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
 </svg>`;
 
+// VSync, as in grid-game-threejs: a display with a frame edge running
+// straight down it, or, off, torn: the edge jumping sideways halfway down
+const vsyncOn = monitor.replace(
+  '</svg>',
+  `<path d="M10.5 6.75v7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+</svg>`,
+);
+const vsyncOff = monitor.replace(
+  '</svg>',
+  `<path d="M9.5 6.75v3.5M13.5 10.25v3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M6 10.25h12" stroke="currentColor" stroke-width="1" stroke-opacity="0.45" stroke-linecap="round"/>
+</svg>`,
+);
+
 // XR Resolution: a pixel grid, its cells finer toward one corner (grid-game-threejs's, drawn on this grid)
 const xrResolution = `<svg width="1.25em" height="1.25em" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <rect x="3.85" y="3.85" width="16.3" height="16.3" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
@@ -313,6 +327,8 @@ const ICONS = {
   accessibility,
   about,
   controls,
+  vsyncOn,
+  vsyncOff,
   xrResolution,
   soundOn: recolour(volume),
   soundOff: recolour(volumeMute),

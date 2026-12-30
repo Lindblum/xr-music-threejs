@@ -2,6 +2,7 @@ import Well from './Well.jsx';
 import { Fragment, createContext, memo, useContext, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { MENU_TOGGLE, menuBlocks, rowSpans, splitLabel } from './menu.js';
+import { isToggle, switchState, toggleProps } from './toggle.js';
 import { elementAtPoint } from './DomPanel.jsx';
 
 // The menu's panels, one set of templates for the page and for XR: the
@@ -35,13 +36,17 @@ function ghostPlace(xr, el, x, y) {
   return r ? { left: x - r.left, top: y - r.top } : { left: x, top: y };
 }
 
-/** "Name: Value": the name on the left, the value against the right edge. */
-function Label({ text }) {
+/** "Name: Value": the name on the left, the value against the right edge; `toggle`: an On or Off as a switch (toggle.js). */
+function Label({ text, toggle }) {
   const { name, value } = splitLabel(text);
   return (
     <span className="label">
       <span className="name">{value ? `${name}:` : name}</span>
-      {value && <span className="value">{value}</span>}
+      {value && (
+        <span className="value" data-switch={toggle ? switchState(value) : undefined}>
+          {value}
+        </span>
+      )}
     </span>
   );
 }
@@ -294,6 +299,7 @@ function MenuButton({ item, onSelect, onSlide, onName, queue }) {
       disabled={item.disabled}
       title={queued ? 'Click to go to this chord; drag to reorder; drag out of the panel or double-click to remove' : item.title}
       aria-expanded={item.dropdown ? item.dropdown.open : undefined}
+      {...toggleProps(item)}
       aria-current={item.current || undefined}
       data-queue-index={queued ? item.queueIndex : undefined}
       data-menu-id={item.id}
@@ -302,7 +308,7 @@ function MenuButton({ item, onSelect, onSlide, onName, queue }) {
       {...(queued && queue ? queue.handlers(item) : {})}
     >
       {!item.compact && item.icon && <Icon name={item.icon} />}
-      {item.compact ? <span className="option-label">{item.label}</span> : <Label text={item.label} />}
+      {item.compact ? <span className="option-label">{item.label}</span> : <Label text={item.label} toggle={isToggle(item)} />}
       {trailing && <Icon name={trailing} />}
     </button>
   );
@@ -379,7 +385,7 @@ function SizerButton({ text, compact, icon = true, small, trailing = true, slide
   ) : (
     <div className={`menu-btn${small ? ' small' : ''}${slider ? ' menu-slider' : ''}`}>
       {icon && <SizerIcon />}
-      <Label text={text} />
+      <Label text={text} toggle />
       {trailing && <SizerIcon />}
       {slider && <input type="range" tabIndex={-1} readOnly />}
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { iconSvg } from './Icon.jsx';
 import { instrumentIcon } from './menu.js';
 
@@ -53,8 +54,9 @@ function outline() {
 }
 const OUTLINE = outline();
 
+/** The pick, its rim and bevels shaded smooth, its two faces flat. */
 export function pickGeometry() {
-  const geometry = new THREE.ExtrudeGeometry(new THREE.Shape(OUTLINE), {
+  const extruded = new THREE.ExtrudeGeometry(new THREE.Shape(OUTLINE), {
     depth: THICKNESS - 2 * BEVEL,
     bevelEnabled: true,
     bevelThickness: BEVEL,
@@ -62,7 +64,18 @@ export function pickGeometry() {
     bevelSegments: 3,
     curveSegments: 4,
   });
-  geometry.translate(0, 0, -(THICKNESS - 2 * BEVEL) / 2); // centred on its plane
+  extruded.translate(0, 0, -(THICKNESS - 2 * BEVEL) / 2); // centred on its plane
+  // ExtrudeGeometry's facets are each flat: their shared vertices joined, the normals average across them
+  extruded.deleteAttribute('normal');
+  extruded.deleteAttribute('uv'); // (unused, and different on each facet: it would keep them apart)
+  const geometry = mergeVertices(extruded, 1e-6);
+  extruded.dispose();
+  geometry.computeVertexNormals();
+  const { position, normal } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const z = position.getZ(i);
+    if (Math.abs(z) > THICKNESS / 2 - 1e-6) normal.setXYZ(i, 0, 0, Math.sign(z)); // (the faces, up to their edge)
+  }
   return geometry;
 }
 
